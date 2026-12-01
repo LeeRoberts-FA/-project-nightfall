@@ -1,6 +1,11 @@
 # Nightfall — cross-platform expansion architecture (proposed)
 Date: 2026-12-01. Owner direction: grow Nightfall beyond the prototype into an expandable cross-platform co-op action RPG, with PlayStation a priority. This design is a proposal, not a claim of console support.
 
+## Confirmed creative direction
+- Male central protagonist; preserve existing character identity and backstory when recovered. No new canonical name or biography is assigned here.
+- Open-world online RPG inspired by the freedom of Skyrim/Morrowind and shared-world multiplayer, while retaining Nightfall's original military sci-fi setting and combat identity. Arena missions remain as instanced operations inside the wider world.
+- See [OPEN_WORLD_ARCHITECTURE.md](OPEN_WORLD_ARCHITECTURE.md) for the proposed world model and staged delivery.
+
 ## Decisions and boundaries
 - Keep the current Three.js browser game playable; do not replace it until a native vertical slice meets parity. Evaluate Unreal Engine for native PC/PS5 first, with Xbox and mobile as subsequent targets. Console access requires approval and licensed tools. PS4 is a separate feasibility decision, not promised.
 - Existing Node authoritative simulation and WebSocket protocol remain the browser baseline. Extract rules and versioned protocol contracts before choosing whether to retain Node for native sessions or migrate to a dedicated engine server. Never let two systems independently own the same match.

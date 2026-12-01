@@ -3,6 +3,7 @@
 ## Confirmed owner requirements
 - Male main protagonist. Original name and biography remain unresolved; do not replace prior canon.
 - Open-world exploration and RPG freedom inspired by Skyrim/Morrowind, with online multiplayer.
+- Owner ambition: pursue record-breaking explorable world scale, with continuous expansion rather than arena-only or point-and-click play. See [WORLD_SCALE_STRATEGY.md](WORLD_SCALE_STRATEGY.md). Record status, map size and release targets are unverified until measured.
 - PlayStation is a priority alongside PC and other feasible platforms; expandable maps, equipment and DLC.
 - Maintain Nightfall's own intellectual property; do not copy protected Elder Scrolls assets, maps, names, lore or code.
 

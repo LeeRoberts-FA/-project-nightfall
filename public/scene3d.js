@@ -1,4 +1,5 @@
 import * as THREE from '/three.module.js';
+import { AdaptiveResolution } from '/graphics-quality.js';
 import { GLTFLoader } from '/GLTFLoader.js';
 import { clone as cloneSkinned } from '/SkeletonUtils.js';
 import { mergeGeometries } from '/utils/BufferGeometryUtils.js';
@@ -11,7 +12,8 @@ export class NightfallScene {
     this.canvas=canvas;
     this.mobileProfile=window.matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth,window.innerHeight)<900;
     this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,this.mobileProfile?1.25:1.5));
+    this.graphicsQuality=new AdaptiveResolution(Math.min(window.devicePixelRatio||1,this.mobileProfile?1.25:1.5));
+    this.renderer.setPixelRatio(this.graphicsQuality.ratio);
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;
     this.renderer.toneMapping=THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure=1.22;
@@ -104,7 +106,7 @@ export class NightfallScene {
   }
   aimAt(px,py){const r=this.canvas.getBoundingClientRect();this.ray.setFromCamera(new THREE.Vector2((px/r.width)*2-1,-(py/r.height)*2+1),this.camera);return this.ray.ray.intersectPlane(this.ground,new THREE.Vector3())}
   project(x,y,height=2.2){return new THREE.Vector3(...this.world(x,y)).add(new THREE.Vector3(0,height,0)).project(this.camera)}
-  sync(state,myId,aim,delta,localMoving=false){if(!state)return;this.resize();this.tick+=delta;this.lastMode=state.mission;const active=new Set(),me=state.players.find(p=>p.id===myId);
+  sync(state,myId,aim,delta,localMoving=false,frameMs=null){if(!state)return;this.resize();if(this.graphicsQuality.sample(frameMs))this.renderer.setPixelRatio(this.graphicsQuality.ratio);this.tick+=delta;this.lastMode=state.mission;const active=new Set(),me=state.players.find(p=>p.id===myId);
     const actors=[...state.players.map(p=>({...p,key:'p'+p.id,type:'survivor'})),...(state.enemies||[]).map(e=>({...e,key:'e'+e.id,type:'zombie'}))];
     for(const a of actors){active.add(a.key);let e=this.entities.get(a.key);if(!e){e=this.makeEntity(a.cls||a.kind,a.type,a.boss);this.entities.set(a.key,e)}const [wx,,wz]=this.world(a.x,a.y),pos=this.tmpPos.set(wx,0,wz);if(!e.positioned){e.obj.position.copy(pos);e.positioned=true}else e.obj.position.lerp(pos,1-Math.exp(-delta*16));e.obj.visible=a.alive!==false;
       const travel=e.prevX===undefined?0:Math.hypot(a.x-e.prevX,a.y-e.prevY);e.prevX=a.x;e.prevY=a.y;if(travel>.2)e.movingUntil=this.tick+.16;

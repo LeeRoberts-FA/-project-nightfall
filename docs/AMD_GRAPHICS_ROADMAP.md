@@ -15,3 +15,7 @@ This is ordinary dynamic resolution with browser canvas scaling, **not AMD FSR**
 ## Acceptance
 
 Run npm test and existing browser smoke checks. On identical missions, compare baseline and candidate on AMD integrated graphics, Radeon discrete graphics where available, mobile and non-AMD hardware. Record frame-time median and 95th percentile, resolution level, GPU/driver and browser, visual quality, HUD alignment and multiplayer state replication. No FPS gain is claimed until measured. Do not merge until browser and multiplayer regression checks pass.
+
+## Projectile batching candidate
+
+The dedicated browser-only `ProjectileRenderer` groups friendly and hostile snapshots into at most two instanced meshes. Storage grows on demand, replacing and disposing old instance buffers. Empty batches hide, and the original positions, colors, geometry and visual scales remain unchanged. The former 100-projectile display cap is removed; the authoritative server and combat protocol are unchanged. Browser QA checks 257 synthetic projectile transforms in an isolated Three.js scene, then shrink/clear/disposal, independent of live gameplay. Theoretical projectile draw calls fall to at most two; total frame speed remains hardware-dependent.

@@ -21,20 +21,22 @@ const batchReport=await page.evaluate(async()=>{
   const THREE=await import('/three.module.js');
   const {ProjectileRenderer}=await import('/projectile-renderer.js');
   const scene=new THREE.Scene(),p=new ProjectileRenderer(THREE,scene,(x,y)=>[x,0,y]);
+  const renderer=new THREE.WebGLRenderer({antialias:false});renderer.setSize(32,32,false);
+  const camera=new THREE.PerspectiveCamera(60,1,.1,1000);camera.position.set(0,10,20);camera.lookAt(0,0,0);
   const matrix=new THREE.Matrix4(),position=new THREE.Vector3(),rotation=new THREE.Quaternion(),scale=new THREE.Vector3();
   try{
     p.sync(Array.from({length:257},(_,i)=>({x:i,y:i*2,enemy:i%2===0})));
-    const initial=p.report();
+    const initial=p.report();renderer.render(scene,camera);const drawCalls=renderer.info.render.calls;
     p.groups[0].mesh.getMatrixAt(0,matrix);matrix.decompose(position,rotation,scale);
     const friendly={position:position.toArray(),scale:scale.toArray()};
     p.groups[1].mesh.getMatrixAt(0,matrix);matrix.decompose(position,rotation,scale);
     const hostile={position:position.toArray(),scale:scale.toArray()};
     p.sync([{x:3,y:4,enemy:true}]);const reduced=p.report();
     p.sync([]);const cleared=p.report();
-    p.dispose();return {initial,friendly,hostile,reduced,cleared,children:scene.children.length};
-  }finally{if(scene.children.length)p.dispose()}
+    p.dispose();return {initial,drawCalls,friendly,hostile,reduced,cleared,children:scene.children.length};
+  }finally{if(scene.children.length)p.dispose();renderer.dispose();renderer.forceContextLoss()}
 });
-if(batchReport.initial.friendly!==128||batchReport.initial.hostile!==129||batchReport.initial.batches!==2||
+if(batchReport.initial.friendly!==128||batchReport.initial.hostile!==129||batchReport.initial.batches!==2||batchReport.drawCalls!==2||
    batchReport.friendly.position[0]!==1||batchReport.friendly.position[2]!==2||batchReport.friendly.scale[2]!==3||
    batchReport.hostile.scale[2]!==1||batchReport.reduced.friendly!==0||batchReport.reduced.hostile!==1||
    batchReport.cleared.batches!==0||batchReport.children!==0)throw Error('Instanced projectile regression: '+JSON.stringify(batchReport));
@@ -49,11 +51,11 @@ const result=await page.evaluate(()=>{
 const c=document.querySelector('#combat3d'),hud=document.getElementById('wave');
 return {threeCanvasPresent:!!c,canvasWidth:c?.width||0,canvasHeight:c?.height||0,webglSupported:!!document.createElement('canvas').getContext('webgl'),wave:hud?.textContent,health:document.querySelector('#health')?.textContent,visible:!document.getElementById('game').classList.contains('hidden'),visual:window.__nightfallVisualReport?.()||null};
 });
-const mobileControls=await page.evaluate(()=>{const ids=['moveStick','aimStick','fireMobile','abilityMobile','reloadButton','upgrade','exitGame'];const check=id=>{const el=document.getElementById(id),rect=el?.getBoundingClientRect();return {id,left:rect?.left,top:rect?.top,right:rect?.right,bottom:rect?.bottom,visible:!!(rect&&rect.width>0&&rect.height>0)}};const canvas=document.getElementById('combat3d');return {items:ids.map(check),overflow:document.documentElement.scrollWidth-window.innerWidth,renderScale:canvas?.width/canvas?.clientWidth||0,viewport:{w:window.innerWidth,h:window.innerHeight}}});
+const mobileControls=await page.evaluate(()=>{const ids=['moveStick','aimStick','fireMobile','abilityMobile','reloadButton','upgrade','exitGame'];const check=id=>{const el=document.getElementById(id),rect=el?.getBoundingClientRect();return {id,left:rect?.left,top:rect?.top,right:rect?.right,bottom:rect?.bottom,visible:!!(rect&&rect.width>0&&rect.height>0)}};const canvas=document.getElementById('combat3d');return {items:ids.map(check),overflow:document.documentElement.scrollWidth-window.innerWidth,renderScale:canvas?.width/canvas?.clientWidth||0,graphicsQuality:window.__nightfallVisualReport?.()?.graphicsQuality,viewport:{w:window.innerWidth,h:window.innerHeight}}});
 console.log('NIGHTFALL_MOBILE_LAYOUT:'+JSON.stringify(mobileControls));
 for(const control of mobileControls.items){if(!control.visible||control.left< -2||control.right>mobileControls.viewport.w+2||control.top< -2||control.bottom>mobileControls.viewport.h+2)throw Error('Mobile combat control inaccessible: '+JSON.stringify(control))}
 if(mobileControls.overflow>2)throw Error('Mobile layout overflows horizontally by '+mobileControls.overflow+' px');
-if(!result.visual?.graphicsQuality||result.visual.graphicsQuality.level<0||result.visual.graphicsQuality.level>3||Math.abs(result.visual.graphicsQuality.ratio-mobileControls.renderScale)>.02)throw Error('Adaptive graphics diagnostics disagree with actual backing resolution');
+if(!mobileControls.graphicsQuality||mobileControls.graphicsQuality.level<0||mobileControls.graphicsQuality.level>3||Math.abs(mobileControls.graphicsQuality.ratio-mobileControls.renderScale)>.02)throw Error('Adaptive graphics diagnostics disagree with actual backing resolution');
 if(mobileControls.renderScale>1.3)throw Error('Mobile WebGL backing resolution exceeds performance budget: '+mobileControls.renderScale);
 await page.evaluate(()=>window.scrollTo(0,0));const preview=await page.screenshot({type:'jpeg',quality:80,timeout:20000});
 fs.mkdirSync('test-results',{recursive:true});fs.writeFileSync(path.join('test-results','mobile-combat.jpg'),preview);const report={url,...result,console:logs.slice(0,12),pageErrors:failures,requestsFailed:failedRequests.slice(0,12),previewBytes:preview.length};fs.writeFileSync(path.join('test-results','mobile-report.json'),JSON.stringify(report,null,2));process.stdout.write('NIGHTFALL_VISUAL_REPORT:'+JSON.stringify(report)+'\n');

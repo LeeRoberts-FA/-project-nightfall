@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 
 HOME = Path("/var/lib/lxrion")
 REPO = HOME / "projects/nightfall"
@@ -191,7 +192,7 @@ def gui(run):
             space.overlay.show_overlays = False
             space.clip_end = 600
             space.shading.color_type = "MATERIAL"
-            space.shading.show_cavity = True
+            space.shading.show_cavity = cfg["solid"]
             space.shading.type = "SOLID" if cfg["solid"] else "MATERIAL"
             if not cfg["solid"]:
                 space.shading.use_scene_world = False
@@ -199,8 +200,8 @@ def gui(run):
             view = space.region_3d
             view.view_perspective = "PERSP"
             view.view_location = (x,side*52.32,2.4)
-            view.view_rotation = Euler((1.35,0,3.14 if side==-1 else 0)).to_quaternion()
-            view.view_distance = 19
+            view.view_rotation = Euler((1.22,0,3.14 if side==-1 else 0)).to_quaternion()
+            view.view_distance = 13
             area.tag_redraw()
     focus(-122,-1)
     if not list(live.viewports()):
@@ -233,33 +234,56 @@ def gui(run):
     revealed = 0
     reveal_total = 0
     last_job = None
-    original_build = preview.build
-    def build_visible(stage,district,details):
-        # Stage a complete valid scene, but conceal only the newly generated pieces.
-        # Nothing is committed by the UI; it only acknowledges after the reveal.
-        old = read(preview.commit,DETAIL)["placements"]
+    def append_visible(target):
+        old_revision = preview.commit
+        district = read(target,DISTRICT)
+        details = read(target,DETAIL)
+        live.validate(district,details)
+        old = read(old_revision,DETAIL)["placements"]
         new = details["placements"]
-        count = len(new)-len(old)
-        if count <= 0 or new[:len(old)] != old:
-            original_build(stage,district,details)
+        if (len(new)<=len(old) or new[:len(old)]!=old or
+                district != read(old_revision,DISTRICT)):
+            preview.checked = ""
+            preview.refresh()
             return
-        original_build(stage,district,{"schema":1,"placements":old})
-        for item in new[len(old):]:
-            before = set(stage.objects)
-            pos = live.location(item["location"])
-            if item["kind"]=="surface":
-                preview.box(stage,"Construction · "+item["material"],pos,item["size"],item["material"])
-            elif item["kind"]=="light":
-                preview.light(stage,"Construction · "+item["shade"],pos,item["shade"],item["watts"])
-            else:
-                preview.model(stage,item["asset"],pos,item.get("yaw",0))
-            added = set(stage.objects)-before
-            if len(added)!=1:
-                raise RuntimeError("Unexpected construction object count")
-            obj = next(iter(added))
-            obj.hide_viewport = True
-            pending.append((obj,item))
-    preview.build = build_visible
+        git("merge-base","--is-ancestor",old_revision,target)
+        stage = bpy.data.collections.new("Nightfall staged additions")
+        created = []
+        try:
+            for item in new[len(old):]:
+                before = set(stage.objects)
+                pos = live.location(item["location"])
+                if item["kind"]=="surface":
+                    preview.box(stage,"Construction · "+item["material"],pos,item["size"],item["material"])
+                elif item["kind"]=="light":
+                    preview.light(stage,"Construction · "+item["shade"],pos,item["shade"],item["watts"])
+                else:
+                    preview.model(stage,item["asset"],pos,item.get("yaw",0))
+                added = set(stage.objects)-before
+                if len(added)!=1:
+                    raise RuntimeError("Unexpected construction object count")
+                obj = next(iter(added))
+                obj.hide_viewport = True
+                created.append((obj,item))
+            for obj,item in created:
+                preview.layout.objects.link(obj)
+                stage.objects.unlink(obj)
+        except Exception:
+            for obj,_ in created:
+                if obj.name in bpy.data.objects and obj.name not in stage.objects:
+                    light = obj.data if obj.type=="LIGHT" else None
+                    bpy.data.objects.remove(obj,do_unlink=True)
+                    if light and not light.users:
+                        bpy.data.lights.remove(light)
+            preview.remove_layout(stage)
+            raise
+        bpy.data.collections.remove(stage)
+        pending.extend(created)
+        preview.commit = target
+        preview.checked = target
+        preview.scene["nightfall_preview_revision"] = target
+        preview.scene.name = "Blackwater development · "+target[:10]
+        preview.report_ready()
     def tick():
         nonlocal pending_revision,revealed,reveal_total,last_job
         target = ""
@@ -277,7 +301,7 @@ def gui(run):
                 pending.clear()
             if target != preview.commit:
                 pending.clear()
-                preview.refresh()
+                append_visible(target)
                 if preview.commit != target:
                     raise RuntimeError("Preview revision was not accepted")
                 pending_revision = target
@@ -296,7 +320,7 @@ def gui(run):
                 if not pending:
                     acknowledge("ready",pending_revision)
                 redraw()
-                return .85
+                return .30
             phase = state.get("phase","Preparing")
             hud.update(line=f'{state.get("agent","Coordinator")} | {phase}',
                        detail=f'{state.get("model","Local art pipeline")} · revision {preview.commit[:10]}',
@@ -364,62 +388,51 @@ def work(run, key):
                 env=env,stdout=output,stderr=output,stdin=subprocess.DEVNULL,start_new_session=True)
         wait_ack(run,parent,process)
         log("Initial viewport accepted",parent)
-        roles = [("TITAN","openai/gpt-oss-120b"),("SPECTRE","qwen/qwen3.8-27b")]
+        # Plan bounded non-overlapping slots before launching one local and one remote lane.
+        original = read(parent,DETAIL)
+        reserved = json.loads(json.dumps(original))
+        slots = []
         for i in range(CAP):
-            if (run/"STOP").exists():
+            if len(reserved["placements"])+KIT_SIZE>MAX_DETAIL:
                 break
-            if shutil.disk_usage(BASE).free < 50*1024**3:
-                log("STOP: free disk reserve reached")
+            slot = next_slot(reserved)
+            if slot is None:
                 break
+            slots.append(slot)
+            reserved["placements"].extend(kit(*slot,{"door":"Paint","trim":"Hazard","light":"amber"}))
+
+        def design(i,slot,role,model,remote):
+            x,side = slot
+            prompt = (
+                "Design a decorative entrance for a fictional abandoned industrial warehouse in Nightfall. "
+                "Choose contrasting colors. No geometry or code. "
+                'Return exactly JSON {"door":"Paint","trim":"Hazard","light":"amber"} '
+                "with door from "+str(DOORS)+", trim from "+str(TRIM)+", light from "+str(SHADES)+
+                ". Facade x="+str(x)+", side="+str(side)+"."
+            )
+            log("DESIGN",role,model,i)
+            choice = request(model,prompt,remote)
+            return i,x,side,role,model,choice
+
+        def install(result):
+            nonlocal parent
+            i,x,side,role,model,choice = result
             if head(ref)!=parent:
                 raise RuntimeError("External branch writer detected")
+            if shutil.disk_usage(BASE).free < 50*1024**3:
+                raise RuntimeError("Free disk reserve reached")
             details = read(parent,DETAIL)
-            if len(details["placements"])+KIT_SIZE>MAX_DETAIL:
-                log("STOP: scene budget reached")
-                break
-            slot = next_slot(details)
-            if slot is None:
-                log("STOP: no unoccupied facade slots")
-                break
-            x, side = slot
-            role, model = roles[(i//2)%2] if key and i%2==0 else ("ATLAS","qwen2.5-coder:3b")
-            remote = key if role!="ATLAS" else ""
-            prompt = (
-                "Design the decorative entrance of a fictional abandoned industrial warehouse "
-                "in Nightfall. Existing facade x="+str(x)+", side="+str(side)+". "
-                "Choose an attractive contrasting color scheme. No geometry or code. "
-                'Return exactly JSON {"door":"Paint","trim":"Hazard","light":"amber"} '
-                "with door from "+str(DOORS)+", trim from "+str(TRIM)+
-                ", and light from "+str(SHADES)+". Existing placements: "+
-                str(len(details["placements"]))+"."
-            )
-            status = {"job":i,"x":x,"side":side,"agent":role,"model":model,"phase":"Designing facade"}
-            put(run/"status.json",status)
-            try:
-                log("DESIGN",role,model)
-                choice = request(model,prompt,remote)
-            except Exception as exc:
-                log("DESIGN FAILED",role,type(exc).__name__)
-                if not remote:
-                    continue
-                role,model = "FORGE","qwen2.5-coder:3b"
-                status.update(agent=role,model=model,phase="Local fallback")
-                put(run/"status.json",status)
-                try:
-                    choice = request(model,prompt)
-                except Exception as fallback:
-                    log("LOCAL FALLBACK FAILED",type(fallback).__name__)
-                    continue
-            if (run/"STOP").exists():
-                break
-            put(run/("design-"+str(i)+".json"),choice)
             additions = kit(x,side,choice)
-            if len(additions) != KIT_SIZE:
-                raise RuntimeError("Kit size mismatch")
+            if len(additions)!=KIT_SIZE or len(details["placements"])+KIT_SIZE>MAX_DETAIL:
+                raise RuntimeError("Kit or scene budget exceeded")
+            if any(abs(p["location"][0]-x)<=4 and abs(p["location"][1]-side*52.32)<=2
+                   for p in details["placements"]):
+                raise RuntimeError("Facade slot occupied")
+            put(run/("design-"+str(i)+".json"),choice)
             details["placements"].extend(additions)
-            status["phase"] = "Constructing verified geometry"
+            status = {"job":i,"x":x,"side":side,"agent":role,"model":model,
+                      "phase":"Constructing verified geometry"}
             put(run/"status.json",status)
-            put(run/"focus.json",{"x":x,"side":side})
             candidate = commit_candidate(run,ref,parent,details,"Art: "+role+" warehouse facade "+str(x)+"/"+str(side))
             try:
                 wait_ack(run,candidate,process)
@@ -431,7 +444,36 @@ def work(run, key):
             log("AUTO INTEGRATED",role,parent,"placements",len(details["placements"]))
             status["phase"] = "Installed and verified"
             put(run/"status.json",status)
-            time.sleep(3)
+            time.sleep(.5)
+
+        local_pool = ThreadPoolExecutor(max_workers=1)
+        remote_pool = ThreadPoolExecutor(max_workers=1)
+        jobs = {}
+        try:
+            for i,slot in enumerate(slots):
+                if key and i%2==0:
+                    role,model = ("TITAN","openai/gpt-oss-120b") if i%4==0 else ("SPECTRE","qwen/qwen3.8-27b")
+                    future = remote_pool.submit(design,i,slot,role,model,key)
+                else:
+                    role,model = ("ATLAS","qwen2.5-coder:3b")
+                    future = local_pool.submit(design,i,slot,role,model,"")
+                jobs[future] = i
+            put(run/"status.json",{"phase":"Parallel design in progress","agent":"Coordinator","model":"Ollama and Groq" if key else "Ollama"})
+            while jobs and not (run/"STOP").exists():
+                done,_ = wait(jobs,timeout=1,return_when=FIRST_COMPLETED)
+                for future in sorted(done,key=lambda f:jobs[f]):
+                    i = jobs.pop(future)
+                    if (run/"STOP").exists():
+                        break
+                    try:
+                        result = future.result()
+                    except Exception as exc:
+                        log("DESIGN FAILED",i,type(exc).__name__)
+                        continue
+                    install(result)
+        finally:
+            local_pool.shutdown(wait=True,cancel_futures=True)
+            remote_pool.shutdown(wait=True,cancel_futures=True)
         put(run/"status.json",{"phase":"Complete","agent":"Coordinator","model":"Production batch ended"})
         log("BOUNDED PRODUCTION FINISHED",parent,"viewport remains open")
 

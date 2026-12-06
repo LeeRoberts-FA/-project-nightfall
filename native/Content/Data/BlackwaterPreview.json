@@ -382,6 +382,144 @@
         0.16,
         2.65
       ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -13.0,
+        -10.6,
+        2.85
+      ],
+      "size": [
+        0.45,
+        0.45,
+        5.65
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -13.0,
+        8.1,
+        2.85
+      ],
+      "size": [
+        0.45,
+        0.45,
+        5.65
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -13.0,
+        -1.25,
+        5.67
+      ],
+      "size": [
+        0.52,
+        19.1,
+        0.36
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -13.31,
+        -1.25,
+        5.66
+      ],
+      "size": [
+        0.07,
+        8.2,
+        0.26
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "RoadMark",
+      "location": [
+        -44.4,
+        -2.0,
+        0.025
+      ],
+      "size": [
+        0.45,
+        5.8,
+        0.04
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "RoadMark",
+      "location": [
+        -43.5,
+        -2.0,
+        0.025
+      ],
+      "size": [
+        0.45,
+        5.8,
+        0.04
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "RoadMark",
+      "location": [
+        -42.6,
+        -2.0,
+        0.025
+      ],
+      "size": [
+        0.45,
+        5.8,
+        0.04
+      ]
+    },
+    {
+      "kind": "model",
+      "asset": "Barrier",
+      "location": [
+        -51.8,
+        8.5,
+        0
+      ],
+      "yaw": 0
+    },
+    {
+      "kind": "model",
+      "asset": "Barrier",
+      "location": [
+        -47.1,
+        8.5,
+        0
+      ],
+      "yaw": 0
+    },
+    {
+      "kind": "model",
+      "asset": "StreetLamp",
+      "location": [
+        -42.8,
+        -10.8,
+        0
+      ],
+      "yaw": 90
+    },
+    {
+      "kind": "model",
+      "asset": "StreetLamp",
+      "location": [
+        -13.0,
+        10.8,
+        0
+      ],
+      "yaw": -90
     }
   ]
 }

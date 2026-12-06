@@ -24,7 +24,7 @@ const uid=()=>crypto.randomBytes(5).toString('hex'),rand=(a,b)=>a+Math.random()*
 function send(p,data){if(p&&!p.closed)try{p.socket.write(frame(Buffer.from(JSON.stringify(data))))}catch{}}
 function broadcast(room,data){for(const p of room.players.values())send(p,data)}
 function frame(payload){const n=payload.length,h=n<126?Buffer.from([129,n]):n<65536?Buffer.from([129,126,n>>8,n&255]):Buffer.from([129,127,0,0,0,0,(n/16777216)&255,(n/65536)&255,(n/256)&255,n&255]);return Buffer.concat([h,payload])}
-function summary(r){return {code:r.code,host:r.host,mode:r.mode||'coop',mission:r.mission||'raid',difficulty:r.difficulty||'veteran',maxWave:r.mission==='recon'?0:r.mission==='outbreak'?OUTBREAK_WAVES.length:4,...(r.surveyed&&{surveyed:[...r.surveyed]}),phase:r.phase,wave:r.wave,lives:r.lives,players:[...r.players.values()].map(x=>({id:x.id,name:x.name,cls:x.cls,hp:Math.ceil(x.hp),maxHp:x.maxHp,x:Math.round(x.x),y:Math.round(x.y),level:x.level,xp:x.xp,points:x.points,kills:x.kills,upgrades:x.upgrades,equipment:{armorPlating:x.equipment?.armorPlating===true},inventory:{scrap:x.inventory?.scrap||0},alive:x.alive,angle:x.angle||0,firing:!!x.firing,ammo:x.ammo??30,reloading:Date.now()<(x.reloadAt||0),abilityReady:Date.now()>x.abilityAt}))}}
+function summary(r){return {code:r.code,host:r.host,mode:r.mode||'coop',mission:r.mission||'raid',difficulty:r.difficulty||'veteran',maxWave:r.mission==='recon'?0:r.mission==='outbreak'?OUTBREAK_WAVES.length:4,...(r.surveyed&&{surveyed:[...r.surveyed]}),phase:r.phase,wave:r.wave,lives:r.lives,players:[...r.players.values()].map(x=>({id:x.id,name:x.name,cls:x.cls,hp:Math.ceil(x.hp),maxHp:x.maxHp,x:Math.round(x.x),y:Math.round(x.y),level:x.level,xp:x.xp,points:x.points,kills:x.kills,upgrades:x.upgrades,equipment:{armorPlating:x.equipment?.armorPlating===true,rifleDamage:x.equipment?.rifleDamage===true},inventory:{scrap:x.inventory?.scrap||0},alive:x.alive,angle:x.angle||0,firing:!!x.firing,ammo:x.ammo??30,reloading:Date.now()<(x.reloadAt||0),abilityReady:Date.now()>x.abilityAt}))}}
 function err(p,message){send(p,{type:'error',message})}
 function remove(p){if(!p.room)return;const r=rooms.get(p.room);if(!r)return;r.players.delete(p.id);if(r.host===p.id)r.host=r.players.keys().next().value;if(!r.players.size)rooms.delete(r.code);else broadcast(r,{type:'room',room:summary(r)});p.room=null}
 function spawn(r,boss=false,placement){
@@ -85,7 +85,7 @@ function completeOutbreakWave(r){
   }
   broadcast(r,{type:'notice',message:'INFECTION WAVE '+r.wave+' CLEARED — '+amount+' BONUS SCRAP BANKED'});
 }
-function shoot(r,p,a,enemy=false){const damage=enemy?12*DIFFICULTIES[r.difficulty].enemyDamage:classes[p.cls].damage*(1+.22*p.upgrades.damage);r.bullets.push({x:p.x,y:p.y,vx:Math.cos(a)*(enemy?350:800),vy:Math.sin(a)*(enemy?350:800),damage,ttl:enemy?2.2:1.8,enemy,id:p.id})}
+function shoot(r,p,a,enemy=false){const damage=enemy?12*DIFFICULTIES[r.difficulty].enemyDamage:classes[p.cls].damage*(1+.22*p.upgrades.damage)*(p.equipment?.rifleDamage?1.15:1);r.bullets.push({x:p.x,y:p.y,vx:Math.cos(a)*(enemy?350:800),vy:Math.sin(a)*(enemy?350:800),damage,ttl:enemy?2.2:1.8,enemy,id:p.id})}
 function handle(p,m){if(!m||typeof m!=='object')return;
 if(m.type==='resume'){const code=String(m.code||'').toUpperCase().replace(/[^A-F0-9]/g,'');const r=rooms.get(code),token=String(m.token||'');if(!r||!token||token.length!==48)return err(p,'Session expired — create or join a squad again');const prior=[...r.players.values()].find(x=>x.resumeToken===token&&(!x.disconnectedAt||Date.now()-x.disconnectedAt<90000));if(!prior)return err(p,'Session expired — create or join a squad again');const sock=p.socket,buffer=p.buffer,oldId=p.id;prior.closed=true;prior.room=null;try{prior.socket.destroy()}catch{}players.delete(oldId);players.delete(prior.id);Object.assign(p,prior,{socket:sock,buffer,room:r.code,closed:false,disconnectedAt:0,mx:0,my:0,firing:false,useAbility:false});r.players.set(p.id,p);players.set(p.id,p);send(p,{type:'welcome',you:p.id,code:r.code,resumeToken:p.resumeToken,profileToken:p.profileToken,resumed:true});broadcast(r,{type:'room',room:summary(r)});if(r.phase==='playing')send(p,startedMessage(r,true));else if(r.phase==='won'||r.phase==='lost')send(p,{type:'finished',won:r.phase==='won',room:summary(r)});return}
 
@@ -97,6 +97,14 @@ if(r.phase!=='playing')return;
 if(m.type==='input'){p.mx=clamp(Number(m.mx)||0,-1,1);p.my=clamp(Number(m.my)||0,-1,1);p.angle=Number.isFinite(m.angle)?clamp(m.angle,-50,50):0;p.firing=m.firing===true;if(m.ability===true&&p.alive)p.useAbility=true;if(m.reload===true&&p.ammo<30&&!p.reloadAt)p.reloadAt=Date.now()+1700}
 if(m.type==='upgrade'){const k=m.key;if(!['damage','armor','mobility'].includes(k)||p.points<1||p.upgrades[k]>=5)return;p.points--;p.upgrades[k]++;if(k==='armor'){p.maxHp+=25;p.hp=Math.min(p.maxHp,p.hp+25)}send(p,{type:'notice',message:k.toUpperCase()+' UPGRADED'})}
 if(m.type==='craft'){
+ if(m.item==='rifle-tuning'){
+  let result;
+  try{result=progression.craftRifleTuning(p.profileToken)}catch(error){console.error('Could not persist rifle tuning:',error.message);return err(p,'EQUIPMENT STORAGE UNAVAILABLE — CRAFT NOT SAVED')}
+  if(!result.success)return err(p,result.reason==='already-crafted'?'Rifle tuning is already installed':'100 salvage required for rifle tuning');
+  p.inventory=result.inventory;p.equipment=result.equipment;
+  send(p,{type:'notice',message:'RIFLE TUNING INSTALLED — +15% WEAPON DAMAGE'});
+  return;
+ }
  if(m.item!=='armor-plating')return err(p,'Unknown equipment blueprint');
  let result;
  try{result=progression.craftArmorPlating(p.profileToken)}catch(error){console.error('Could not persist crafted equipment:',error.message);return err(p,'EQUIPMENT STORAGE UNAVAILABLE — CRAFT NOT SAVED')}

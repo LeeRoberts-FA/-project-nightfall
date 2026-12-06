@@ -4,10 +4,11 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createProgressionStore, scrapDrop, awardLoot } = require('../server/progression');
+const { createProgressionStore, scrapDrop, awardLoot, RIFLE_TUNING_COST } = require('../server/progression');
 
 const profileFile = path.join(__dirname, `.progression-test-${process.pid}.json`);
 const craftProfileFile = path.join(__dirname, `.craft-test-${process.pid}.json`);
+const rifleProfileFile = path.join(__dirname, `.rifle-test-${process.pid}.json`);
 
 test('enemy salvage is server-valued and inventory survives a store restart', () => {
   try {
@@ -35,6 +36,31 @@ test('enemy salvage is server-valued and inventory survives a store restart', ()
   }
 });
 
+test('rifle tuning spends persistent salvage once and reloads as operative equipment', () => {
+  try {
+    const first = createProgressionStore(rifleProfileFile);
+    const { token } = first.attach();
+    first.grantScrap(token, RIFLE_TUNING_COST - 1);
+    assert.deepEqual(first.craftRifleTuning(token), { success: false, reason: 'insufficient-scrap' });
+    assert.equal(first.attach(token).inventory.scrap, RIFLE_TUNING_COST - 1);
+
+    first.grantScrap(token, 1);
+    const crafted = first.craftRifleTuning(token);
+    assert.equal(crafted.success, true);
+    assert.deepEqual(crafted.inventory, { scrap: 0 });
+    assert.deepEqual(crafted.equipment, { armorPlating: false, rifleDamage: true });
+
+    const restarted = createProgressionStore(rifleProfileFile);
+    assert.deepEqual(restarted.attach(token).inventory, { scrap: 0 });
+    assert.equal(restarted.attach(token).equipment.rifleDamage, true);
+    assert.deepEqual(restarted.craftRifleTuning(token), { success: false, reason: 'already-crafted' });
+    assert.equal(restarted.attach(token).inventory.scrap, 0);
+  } finally {
+    fs.rmSync(rifleProfileFile, { force: true });
+    fs.rmSync(rifleProfileFile + '.tmp', { force: true });
+  }
+});
+
 test('crafting persistent titanium plating spends salvage once and survives a restart', () => {
   try {
     const first = createProgressionStore(craftProfileFile);
@@ -44,11 +70,11 @@ test('crafting persistent titanium plating spends salvage once and survives a re
     const crafted = first.craftArmorPlating(token);
     assert.equal(crafted.success, true);
     assert.deepEqual(crafted.inventory, { scrap: 10 });
-    assert.deepEqual(crafted.equipment, { armorPlating: true });
+    assert.deepEqual(crafted.equipment, { armorPlating: true, rifleDamage: false });
 
     const restarted = createProgressionStore(craftProfileFile);
     assert.deepEqual(restarted.attach(token).inventory, { scrap: 10 });
-    assert.deepEqual(restarted.attach(token).equipment, { armorPlating: true });
+    assert.deepEqual(restarted.attach(token).equipment, { armorPlating: true, rifleDamage: false });
     assert.deepEqual(restarted.craftArmorPlating(token), { success: false, reason: 'already-crafted' });
     assert.deepEqual(restarted.attach(token).inventory, { scrap: 10 });
   } finally {

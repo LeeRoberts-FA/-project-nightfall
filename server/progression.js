@@ -7,6 +7,7 @@ const path = require('node:path');
 const PROFILE_TOKEN = /^[a-f0-9]{64}$/;
 const MAX_SCRAP = 2_147_483_647;
 const ARMOR_PLATING_COST = 50;
+const RIFLE_TUNING_COST = 100;
 
 function createProgressionStore(filePath) {
   let profiles = {};
@@ -18,6 +19,7 @@ function createProgressionStore(filePath) {
         .map(([id, profile]) => [id, {
           scrap: Math.max(0, Math.min(MAX_SCRAP, profile.scrap)),
           armorPlating: profile.armorPlating === true,
+          rifleDamage: profile.rifleDamage === true,
         }]));
     }
   } catch (error) {
@@ -30,7 +32,7 @@ function createProgressionStore(filePath) {
 
   function ensureProfile(token) {
     const id = profileId(token);
-    if (!profiles[id]) profiles[id] = { scrap: 0, armorPlating: false };
+    if (!profiles[id]) profiles[id] = { scrap: 0, armorPlating: false, rifleDamage: false };
     return profiles[id];
   }
 
@@ -55,7 +57,7 @@ function createProgressionStore(filePath) {
       return {
         token,
         inventory: { scrap: profile.scrap },
-        equipment: { armorPlating: profile.armorPlating },
+        equipment: { armorPlating: profile.armorPlating, rifleDamage: profile.rifleDamage },
       };
     },
     grantScrap(token, amount) {
@@ -91,7 +93,29 @@ function createProgressionStore(filePath) {
       return {
         success: true,
         inventory: { scrap: profile.scrap },
-        equipment: { armorPlating: profile.armorPlating },
+        equipment: { armorPlating: profile.armorPlating, rifleDamage: profile.rifleDamage },
+      };
+    },
+    craftRifleTuning(token) {
+      if (typeof token !== 'string' || !PROFILE_TOKEN.test(token)) throw new TypeError('Invalid operative profile token');
+      const profile = ensureProfile(token);
+      if (profile.rifleDamage) return { success: false, reason: 'already-crafted' };
+      if (profile.scrap < RIFLE_TUNING_COST) return { success: false, reason: 'insufficient-scrap' };
+
+      const previousScrap = profile.scrap;
+      profile.scrap -= RIFLE_TUNING_COST;
+      profile.rifleDamage = true;
+      try {
+        persist();
+      } catch (error) {
+        profile.scrap = previousScrap;
+        profile.rifleDamage = false;
+        throw error;
+      }
+      return {
+        success: true,
+        inventory: { scrap: profile.scrap },
+        equipment: { armorPlating: profile.armorPlating, rifleDamage: profile.rifleDamage },
       };
     },
   };
@@ -114,4 +138,4 @@ function awardLoot(player, enemy, store) {
   return { type: 'loot', item: 'scrap', amount, inventory: player.inventory };
 }
 
-module.exports = { createProgressionStore, scrapDrop, awardLoot, ARMOR_PLATING_COST };
+module.exports = { createProgressionStore, scrapDrop, awardLoot, ARMOR_PLATING_COST, RIFLE_TUNING_COST };

@@ -9,8 +9,11 @@ const rifleProfileToken='c'.repeat(64);
 const rifleProfileId=crypto.createHash('sha256').update(rifleProfileToken).digest('hex');
 fs.writeFileSync(progressionFile,JSON.stringify({version:1,profiles:{[rifleProfileId]:{scrap:100,armorPlating:false}}}));
 const {server,rooms,tick,handle,resolvePosition}=require('../server');
+const {createBossState}=require('../server/boss');
 const base=Date.now();
 function operative(id){return {id,socket:{write(){}},buffer:Buffer.alloc(0),room:null,mx:0,my:0,angle:0,firing:false,useAbility:false,shootAt:0,abilityAt:0,points:0,kills:0,xp:0,level:1,upgrades:{damage:0,armor:0,mobility:0}}}
+function capturedOperative(id){const frames=[];return {...operative(id),frames,socket:{write:frame=>frames.push(frame)}}}
+function receivedMessages(player){return player.frames.map(frame=>{let length=frame[1]&127,offset=2;if(length===126){length=frame.readUInt16BE(2);offset=4}else if(length===127){length=Number(frame.readBigUInt64BE(2));offset=10}return JSON.parse(frame.subarray(offset,offset+length).toString('utf8'))})}
 test('rifle tuning purchase trusts persistent server salvage and changes authoritative shot damage',()=>{
  const player=operative('rifle-upgrade');
  handle(player,{type:'create',mode:'solo',mission:'raid',profileToken:rifleProfileToken,inventory:{scrap:99999}});
@@ -36,6 +39,29 @@ test('rifle tuning purchase trusts persistent server salvage and changes authori
  rooms.delete(returning.room);
 });
 test('collision keeps players outside authored car cover',()=>{const o=require('../public/arena.json').obstacles[0];const p=resolvePosition(o.x,o.y);assert.ok(Math.hypot(p[0]-o.x,p[1]-o.y)>=o.r+18-1e-6)});
+test('Warden phase, telegraph, and cooldown snapshots replicate to the squad',()=>{
+ const host=capturedOperative('boss-host'),guest=capturedOperative('boss-guest');
+ handle(host,{type:'create',mission:'raid',name:'HOST'});
+ handle(guest,{type:'join',code:host.room,name:'GUEST'});
+ handle(host,{type:'start'});
+ const room=rooms.get(host.room),now=Date.now()+10000;
+ room.enemies=[{id:'warden-test',x:host.x+250,y:host.y,hp:1000,maxHp:1000,r:78,boss:true,kind:'warden',bossState:createBossState(now-1),speed:80}];
+ host.frames.length=0;guest.frames.length=0;
+ tick(.065,now);
+ let hostBoss=receivedMessages(host).find(message=>message.type==='snapshot').state.enemies.find(enemy=>enemy.boss);
+ let guestBoss=receivedMessages(guest).find(message=>message.type==='snapshot').state.enemies.find(enemy=>enemy.boss);
+ assert.equal(hostBoss.bossState.telegraph.attack,'radial-burst');
+ assert.deepEqual(hostBoss.bossState,guestBoss.bossState);
+ room.enemies[0].hp=600;host.frames.length=0;guest.frames.length=0;
+ tick(.065,now+65);
+ hostBoss=receivedMessages(host).find(message=>message.type==='snapshot').state.enemies.find(enemy=>enemy.boss);
+ guestBoss=receivedMessages(guest).find(message=>message.type==='snapshot').state.enemies.find(enemy=>enemy.boss);
+ assert.equal(hostBoss.phase,2);
+ assert.equal(hostBoss.bossState.telegraph,null);
+ assert.equal(hostBoss.bossState.cooldownMs,500);
+ assert.deepEqual(hostBoss.bossState,guestBoss.bossState);
+ rooms.delete(room.code);
+});
 test('both Recruit solo operations are winnable through actual combat and award XP',()=>{
  for(const mission of ['raid','outbreak']){const p=operative(mission);handle(p,{type:'create',mode:'solo',mission,difficulty:'recruit',name:'QA',cls:'assault'});handle(p,{type:'start'});const r=rooms.get(p.room);let now=base,maxWave=0,reloads=0,lastAmmo=30;
   for(let n=0;n<14000&&r.phase==='playing';n++){now+=65;const enemy=r.enemies.filter(e=>e.hp>0).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];

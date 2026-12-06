@@ -28,6 +28,22 @@ async function verifyRecon(page){
   await page.locator('[data-mission="recon"]').click();
   await page.locator('#solo').click();
   await page.locator('#reconObjective').waitFor({state:'visible'});
+  for(const [width,height] of [[390,844],[844,390]]){
+    await page.setViewportSize({width,height});
+    const waypoint=await page.locator('#reconObjective').boundingBox();
+    if(!waypoint||waypoint.x<0||waypoint.y<0||waypoint.x+waypoint.width>width||waypoint.y+waypoint.height>height){
+      throw Error('Recon waypoint outside '+width+' × '+height+' viewport');
+    }
+    for(const id of ['cameraRight','moveStick','aimStick','fireMobile','reloadButton']){
+      const control=await page.locator('#'+id).boundingBox();
+      if(control&&waypoint.x<control.x+control.width&&control.x<waypoint.x+waypoint.width&&
+        waypoint.y<control.y+control.height&&control.y<waypoint.y+waypoint.height){
+        throw Error('Recon waypoint overlaps '+id+' at '+width+' × '+height);
+      }
+    }
+    if(width===390)await page.screenshot({path:'test-results/recon-mobile.jpg',type:'jpeg',quality:80,timeout:20000});
+  }
+  await page.setViewportSize({width:1280,height:800});
   const local=report=>report.players.find(p=>p.id===report.playerId);
   const initial=local(await waitNetwork(page,report=>!!local(report),'recon deployment'));
   await page.waitForTimeout(250);

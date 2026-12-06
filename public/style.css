@@ -157,4 +157,7 @@
 #reconDistrict{grid-column:1 / -1;letter-spacing:.05em;text-transform:uppercase}
 #reconBearing{grid-row:2 / 4;align-self:center;justify-self:center;color:#efc67d;font-size:22px;line-height:1}
 #reconDestination{font-size:12px;line-height:1.3}
-@media(max-width:480px){.recon-objective{width:min(180px,calc(100% - 110px))}}
+@media(max-width:480px){
+  .playfield:has(.recon-objective:not(.hidden)) .camera-controls{top:8px}
+  .recon-objective{top:58px;width:min(180px,calc(100% - 110px))}
+}

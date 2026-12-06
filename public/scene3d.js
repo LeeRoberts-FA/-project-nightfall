@@ -194,7 +194,7 @@ export class NightfallScene {
         this.lastSurvey=progress;
       }
     }
-    const actors=[...state.players.map(p=>({...p,key:'p'+p.id,type:'survivor'})),...(state.enemies||[]).map(e=>({...e,key:'e'+e.id,type:'zombie'}))];
+    const actors=[...state.players.map(p=>({...p,key:'p'+p.id,type:'survivor'})),...(state.companion?[{...state.companion,key:'c'+state.companion.id,type:'survivor'}]:[]),...(state.enemies||[]).map(e=>({...e,key:'e'+e.id,type:'zombie'}))];
     for(const a of actors){active.add(a.key);let e=this.entities.get(a.key);if(!e){e=this.makeEntity(a.cls||a.kind,a.type,a.boss);this.entities.set(a.key,e)}const [wx,,wz]=this.world(a.x,a.y),pos=this.tmpPos.set(wx,0,wz);if(!e.positioned){e.obj.position.copy(pos);e.positioned=true}else e.obj.position.lerp(pos,1-Math.exp(-delta*16));e.obj.visible=a.alive!==false;
       const travel=e.prevX===undefined?0:Math.hypot(a.x-e.prevX,a.y-e.prevY);e.prevX=a.x;e.prevY=a.y;if(travel>.2)e.movingUntil=this.tick+.16;
       const enemy=a.type==='zombie',moving=a.id===myId?localMoving:this.tick<(e.movingUntil||0);const angle=enemy&&me?Math.atan2(me.y-a.y,me.x-a.x):a.id===myId?aim:a.angle??-Math.PI/2;

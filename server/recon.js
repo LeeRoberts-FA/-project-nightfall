@@ -23,7 +23,7 @@ function advanceRecon(room, awardXp, report) {
   for (const site of district.sites) {
     if (room.surveyed.has(site.id) || !active.some(player => atSite(player, site))) continue;
     room.surveyed.add(site.id);
-    for (const player of room.players.values()) awardXp(player, surveyXp);
+    for (const player of active) awardXp(player, surveyXp);
     const complete = room.surveyed.size === district.sites.length;
     report(room, complete ? 'SURVEY COMPLETE — REACH THE EVACUATION PAD' : `SURVEYED — ${site.name.toUpperCase()}`);
   }

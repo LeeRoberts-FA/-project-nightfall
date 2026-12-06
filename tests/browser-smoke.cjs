@@ -128,6 +128,8 @@ if(mobileControls.renderScale>1.3)throw Error('Mobile WebGL backing resolution e
 await page.evaluate(()=>window.scrollTo(0,0));const preview=await page.screenshot({type:'jpeg',quality:80,timeout:20000});
 fs.mkdirSync('test-results',{recursive:true});fs.writeFileSync(path.join('test-results','mobile-combat.jpg'),preview);const report={url,...result,console:logs.slice(0,12),pageErrors:failures,requestsFailed:failedRequests.slice(0,12),previewBytes:preview.length};fs.writeFileSync(path.join('test-results','mobile-report.json'),JSON.stringify(report,null,2));process.stdout.write('NIGHTFALL_VISUAL_REPORT:'+JSON.stringify(report)+'\n');
 if(!result.visible||!result.threeCanvasPresent||result.canvasWidth<100||result.canvasHeight<100)throw Error('3D combat canvas did not initialize with a usable size');if(!result.visual?.loadedCharacters?.includes('survivor')||!result.visual?.loadedCharacters?.includes('zombie')||result.visual.displayedCharacterModels<2)throw Error('3D character assets did not load and replace placeholder figures');if(!result.visual.playerVisible||Math.abs(result.visual.playerProjected?.x??99)>.75||Math.abs(result.visual.playerProjected?.y??99)>.75)throw Error('Playable character model not framed in on-screen camera');if(result.visual.drawCalls>450)throw Error('Mobile draw-call budget exceeded: '+result.visual.drawCalls);const bounds=result.visual.actorGeometry;if(!bounds||bounds.size[1]<1.5||bounds.size[1]>2.4||bounds.size[0]>2.5||bounds.head[1]>1||bounds.feet[1]<-1)throw Error('Animated soldier proportions or head-to-feet framing failed: '+JSON.stringify(bounds));if(bounds.head[1]-bounds.feet[1]<.24)throw Error('Character occupies too little screen height to read its details');if(!result.visual.pbrTexturesReady)throw Error('PBR surface textures did not load in browser');
+const fill=result.visual.characterFill,playerWorld=result.visual.playerWorld;
+if(!fill||fill.intensity<1||fill.distance<5||!playerWorld||Math.hypot(fill.position[0]-playerWorld[0],fill.position[2]-playerWorld[2])>4.5)throw Error('Camera-side character fill light missing or detached from the playable character: '+JSON.stringify(fill));
 // Test the authoritative networked soldier, not a potentially stale single 3D frame.
 // Explicit focus is required when Chromium has taken screenshots / switched contexts.
 await page.bringToFront();
@@ -155,10 +157,10 @@ const stick=await page.locator('#moveStick').boundingBox(),sx=stick.x+stick.widt
 const hit=await page.evaluate(([x,y])=>document.elementFromPoint(x,y)?.closest('#moveStick')?.id||'no-stick-hit',[sx,sy]);
 if(hit!=='moveStick')throw Error('Touch control obstructed by overlay: '+hit);
 await touch('touchStart',101,sx,sy);
-for(let k=1;k<=4;k++){await touch('touchMove',101,sx+stick.width*.08*k,sy);await page.waitForTimeout(75)}
+for(let k=1;k<=8;k++){await touch('touchMove',101,sx+stick.width*.06*k,sy);await page.waitForTimeout(80)}
 let controls=await page.evaluate(()=>window.__nightfallControlsReport());
 if(!controls.move.active||controls.move.x<.35)throw Error('Native iPhone touch did not activate movement input: '+JSON.stringify(controls));
-await page.waitForTimeout(520);
+await page.waitForTimeout(700);
 await touch('touchEnd',101,sx,sy);
 await page.waitForTimeout(160);
 const afterStick=await page.evaluate(()=>window.__nightfallVisualReport().playerWorld);

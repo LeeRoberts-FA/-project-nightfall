@@ -27,7 +27,9 @@ export class NightfallScene {
     this.scene.add(new THREE.HemisphereLight(0xa0bdce,0x282d2d,1.35));
     const sun=this.sun=new THREE.DirectionalLight(0xb0c8d9,1.9);sun.position.set(-25,38,18);sun.castShadow=true;
     sun.shadow.mapSize.set(this.mobileProfile?512:1024,this.mobileProfile?512:1024);Object.assign(sun.shadow.camera,{left:-23,right:23,top:23,bottom:-23,near:.1,far:95});sun.shadow.bias=-.0007;sun.shadow.normalBias=.025;this.scene.add(sun,sun.target);
-    this.flash=new THREE.PointLight(0xffbf71,0,5,2);this.scene.add(this.flash);this.litGlassMaterial=new THREE.MeshStandardMaterial({color:0xe9ac60,emissive:0xff9c40,emissiveIntensity:.65});
+    this.flash=new THREE.PointLight(0xffbf71,0,5,2);this.scene.add(this.flash);
+    this.characterFill=new THREE.PointLight(0x9fc3d6,0,7,2);this.scene.add(this.characterFill);
+    this.litGlassMaterial=new THREE.MeshStandardMaterial({color:0xe9ac60,emissive:0xff9c40,emissiveIntensity:.65});
     this.setupTextures();this.buildWorld();
     this.ready=this.loadModels();
     this.ray=new THREE.Raycaster();this.ground=new THREE.Plane(Y,0);
@@ -202,7 +204,7 @@ export class NightfallScene {
       e.lastHp=a.hp;if(e.weapon&&e.hand){e.obj.updateMatrixWorld(true);e.hand.getWorldPosition(e.handPoint);e.weapon.position.copy(e.obj.worldToLocal(e.handPoint));e.weapon.rotation.x=a.reloading?-.25:0;e.weapon.position.z+=a.firing?Math.sin(this.tick*38)*.018:0;}
     }
     for(const [key,e] of this.entities)if(!active.has(key)){e.deadAt??=this.tick;e.obj.rotation.z=mix(e.obj.rotation.z,-1.45,Math.min(1,delta*8));e.obj.position.y-=delta*.35;if(this.tick-e.deadAt>.55){this.removeActor(e);this.entities.delete(key)}}
-    if(me){const [mx,,mz]=this.world(me.x,me.y),pos=this.tmpPos.set(mx,0,mz);const portrait=this.camera.aspect<.8;const sy=Math.sin(this.cameraYaw),cy=Math.cos(this.cameraYaw),distance=portrait?6.3:5.1;const target=this.tmpTarget.copy(pos).add(this.tmpOffset.set(-sy*2+.25*cy,1.15,-cy*2-.25*sy));const desired=this.tmpDesired.copy(pos).add(this.tmpFlash.set(sy*distance+.7*cy,portrait?3.7:3.1,cy*distance-.7*sy));if(!this.cameraReady){this.camera.position.copy(desired);this.cameraAt.copy(target);this.cameraReady=true}else{this.camera.position.lerp(desired,1-Math.exp(-delta*9));this.cameraAt.lerp(target,1-Math.exp(-delta*9))}this.camera.lookAt(this.cameraAt);this.sun.position.set(pos.x-20,35,pos.z+15);this.sun.target.position.copy(pos);this.sun.target.updateMatrixWorld();this.rain.position.x=this.district?Math.max(0,pos.x-30):0;
+    if(me){const [mx,,mz]=this.world(me.x,me.y),pos=this.tmpPos.set(mx,0,mz);const portrait=this.camera.aspect<.8;const sy=Math.sin(this.cameraYaw),cy=Math.cos(this.cameraYaw),distance=portrait?6.3:5.1;const target=this.tmpTarget.copy(pos).add(this.tmpOffset.set(-sy*2+.25*cy,1.15,-cy*2-.25*sy));const desired=this.tmpDesired.copy(pos).add(this.tmpFlash.set(sy*distance+.7*cy,portrait?3.7:3.1,cy*distance-.7*sy));if(!this.cameraReady){this.camera.position.copy(desired);this.cameraAt.copy(target);this.cameraReady=true}else{this.camera.position.lerp(desired,1-Math.exp(-delta*9));this.cameraAt.lerp(target,1-Math.exp(-delta*9))}this.camera.lookAt(this.cameraAt);this.characterFill.intensity=me.alive===false?0:2;this.characterFill.position.copy(this.camera.position).lerp(pos,.48);this.sun.position.set(pos.x-20,35,pos.z+15);this.sun.target.position.copy(pos);this.sun.target.updateMatrixWorld();this.rain.position.x=this.district?Math.max(0,pos.x-30):0;
       const p=this.entities.get('p'+myId);this.flash.intensity=me.firing&&Math.sin(this.tick*45)>.3?4:0;if(p)this.flash.position.copy(p.obj.position).add(this.tmpFlash.set(Math.cos(aim)*.6,1.25,Math.sin(aim)*.6));
     }
     for(let i=0;i<this.bulletPool.length;i++){const b=state.bullets[i],m=this.bulletPool[i];m.visible=!!b;if(b){const p=this.world(b.x,b.y);m.position.set(p[0],1.2,p[2]);m.scale.set(1,1,b.enemy?1:3);m.material=b.enemy?this.hostileMaterial:this.bulletMaterial}}

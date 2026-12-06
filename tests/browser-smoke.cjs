@@ -88,6 +88,7 @@ async function verifyRecon(page){
   if(!/East Industrial Yard/i.test(await page.locator('#reconDistrict').textContent()))throw Error('District did not change across the old arena boundary');
   if(!/Flood Pump Station/.test(await page.locator('#reconDestination').textContent()))throw Error('Waypoint did not lead to the next survey');
   const yard=await page.evaluate(()=>window.__nightfallVisualReport());
+  if(yard.performanceProfile?.name!=='mobile')throw Error('Touch-device renderer profile changed unexpectedly after viewport resize: '+JSON.stringify(yard.performanceProfile));
   if(yard.renderer!=='active'||yard.drawCalls>450)throw Error('Recon WebGL draw-call budget exceeded: '+yard.drawCalls);
   await page.screenshot({path:'test-results/recon-industrial-yard.jpg',type:'jpeg',quality:85,timeout:20000});
   await driveTo(pump);
@@ -122,6 +123,8 @@ return {threeCanvasPresent:!!c,canvasWidth:c?.width||0,canvasHeight:c?.height||0
 });
 const mobileControls=await page.evaluate(()=>{const ids=['moveStick','aimStick','fireMobile','abilityMobile','reloadButton','upgrade','exitGame'];const check=id=>{const el=document.getElementById(id),rect=el?.getBoundingClientRect();return {id,left:rect?.left,top:rect?.top,right:rect?.right,bottom:rect?.bottom,visible:!!(rect&&rect.width>0&&rect.height>0)}};const canvas=document.getElementById('combat3d');return {items:ids.map(check),overflow:document.documentElement.scrollWidth-window.innerWidth,renderScale:canvas?.width/canvas?.clientWidth||0,viewport:{w:window.innerWidth,h:window.innerHeight}}});
 console.log('NIGHTFALL_MOBILE_LAYOUT:'+JSON.stringify(mobileControls));
+const mobileProfile=await page.evaluate(()=>window.__nightfallVisualReport().performanceProfile);
+if(mobileProfile?.name!=='mobile'||mobileProfile.antialias!==false||mobileProfile.shadows!==false||mobileProfile.rainParticles!==240||mobileProfile.bulletPoolSize!==60)throw Error('Mobile renderer profile did not apply its performance budgets: '+JSON.stringify(mobileProfile));
 for(const control of mobileControls.items){if(!control.visible||control.left< -2||control.right>mobileControls.viewport.w+2||control.top< -2||control.bottom>mobileControls.viewport.h+2)throw Error('Mobile combat control inaccessible: '+JSON.stringify(control))}
 if(mobileControls.overflow>2)throw Error('Mobile layout overflows horizontally by '+mobileControls.overflow+' px');
 if(mobileControls.renderScale>1.3)throw Error('Mobile WebGL backing resolution exceeds performance budget: '+mobileControls.renderScale);
@@ -235,6 +238,21 @@ guestPage=null;
 await page.bringToFront();
 await page.locator('#exitGame').click();
 await verifyRecon(page);
+const desktopContext=await browser.newContext({viewport:{width:1280,height:800}});
+try{
+  const desktopPage=await desktopContext.newPage();
+  desktopPage.on('pageerror',err=>failures.push('Desktop: '+err.message));
+  desktopPage.on('console',msg=>{if(msg.type()==='error')logs.push('Desktop: '+msg.text().slice(0,400))});
+  await desktopPage.goto(url,{waitUntil:'domcontentloaded'});
+  await desktopPage.waitForFunction(()=>document.querySelector('#status')?.textContent?.includes('ONLINE'));
+  await desktopPage.waitForFunction(()=>document.querySelector('#renderStatus')?.dataset.ready==='true',null,{timeout:60000});
+  await desktopPage.locator('#solo').click();
+  await desktopPage.waitForFunction(()=>!document.getElementById('game').classList.contains('hidden'));
+  await desktopPage.waitForFunction(()=>window.__nightfallVisualReport?.().renderer==='active',null,{timeout:30000});
+  const desktopProfile=await desktopPage.evaluate(()=>window.__nightfallVisualReport().performanceProfile);
+  if(desktopProfile?.name!=='desktop'||desktopProfile.antialias!==true||desktopProfile.shadows!==true||desktopProfile.shadowMapEnabled!==true||desktopProfile.rainParticles!==600||desktopProfile.bulletPoolSize!==100||desktopProfile.renderPixelRatio>1.5)throw Error('Desktop renderer profile did not apply its quality and resolution budgets: '+JSON.stringify(desktopProfile));
+  console.log('NIGHTFALL_DESKTOP_PROFILE:'+JSON.stringify(desktopProfile));
+}finally{await desktopContext.close()}
 if(failures.length)throw Error('Browser JS exceptions: '+failures.join('; '));
 if(logs.some(x=>/asset failed|3d frame error|3d initialization|failed to load resource|module/i.test(x)))throw Error('3D renderer/asset load error: '+logs.join('; '));
 }catch(error){

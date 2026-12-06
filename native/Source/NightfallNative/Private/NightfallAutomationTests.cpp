@@ -21,6 +21,22 @@ bool FNightfallBlackwaterDataTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("The east railway has a district name"), Data.DistrictAt(9240), FString(TEXT("Signal Railway")));
     TestEqual(TEXT("The map catalog loads its base map"), Data.Maps.Num(), 1);
     TestEqual(TEXT("The DLC catalog loads its expansion"), Data.DLCs.Num(), 1);
+    TestEqual(TEXT("The province catalog resolves the Blackwater world"), Data.Provinces.Num(), 1);
+    const FBlackwaterProvince* Province = Data.ProvinceForMap(Data.Id);
+    TestNotNull(TEXT("The base map has a province record"), Province);
+    if (Province)
+    {
+        TestTrue(TEXT("The west boundary is included"), Province->Contains(FVector2D(-13500, -7300)));
+        TestFalse(TEXT("The east boundary is exclusive"), Province->Contains(FVector2D(13500, 0)));
+        TestEqual(TEXT("The world exposes three biome definitions"), Province->Biomes.Num(), 3);
+        const FBlackwaterBiome* RailwayBiome = Data.BiomeAt(Province->Id, FVector2D(9240, 0));
+        TestNotNull(TEXT("The east chunk resolves a biome"), RailwayBiome);
+        if (RailwayBiome)
+        {
+            TestEqual(TEXT("The railway biome has a stable ID"), RailwayBiome->Id, FString(TEXT("railway-yard")));
+        }
+        TestEqual(TEXT("The base world exposes two spawn clusters"), Province->SpawnClusters.Num(), 2);
+    }
     const TSet<FString> NoDLCs;
     const TSet<FString> AftershockInstalled{TEXT("blackwater-aftershock")};
     const TSet<FString> UnknownDLCInstalled{TEXT("unlisted-expansion")};
@@ -28,6 +44,22 @@ bool FNightfallBlackwaterDataTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("A catalogued installed DLC is valid"), Data.IsAvailabilityValid(AftershockInstalled));
     TestFalse(TEXT("Unknown installed DLC IDs are rejected"), Data.IsAvailabilityValid(UnknownDLCInstalled));
     TestTrue(TEXT("The base map is available without DLC"), Data.IsMapAvailable(Data.Id, NoDLCs));
+    TestTrue(TEXT("The base province is available without DLC"),
+        Data.IsProvinceAvailable(TEXT("blackwater-province"), NoDLCs));
+    FBlackwaterData GatedProvince = Data;
+    GatedProvince.Provinces[0].Availability.RequiredDLCIds.Add(TEXT("blackwater-aftershock"));
+    TestFalse(TEXT("A province requiring DLC is unavailable before installation"),
+        GatedProvince.IsProvinceAvailable(TEXT("blackwater-province"), NoDLCs));
+    TestTrue(TEXT("A province requiring DLC is available after installation"),
+        GatedProvince.IsProvinceAvailable(TEXT("blackwater-province"), AftershockInstalled));
+    TestTrue(TEXT("The base spawn cluster is available"),
+        Data.IsSpawnClusterAvailable(TEXT("blackwater-province"), TEXT("west-shelter"), NoDLCs));
+    TestFalse(TEXT("An expansion spawn cluster requires its DLC"),
+        Data.IsSpawnClusterAvailable(TEXT("blackwater-province"), TEXT("aftershock-overlook"), NoDLCs));
+    TestTrue(TEXT("The expansion spawn cluster activates when installed"),
+        Data.IsSpawnClusterAvailable(TEXT("blackwater-province"), TEXT("aftershock-overlook"), AftershockInstalled));
+    TestFalse(TEXT("Unknown provinces are unavailable"), Data.IsProvinceAvailable(TEXT("missing"), NoDLCs));
+    TestNull(TEXT("Coordinates outside biomes resolve no biome"), Data.BiomeAt(TEXT("blackwater-province"), FVector2D(13500, 0)));
     TestFalse(TEXT("Unknown maps are unavailable"), Data.IsMapAvailable(TEXT("missing-map"), NoDLCs));
     FBlackwaterData DLCMap = Data;
     DLCMap.Maps[0].DLCId = TEXT("blackwater-aftershock");

@@ -3,6 +3,7 @@ const http=require('node:http'),crypto=require('node:crypto'),fs=require('node:f
 const obstacles=require('./public/arena.json').obstacles;
 const {district, reconPatrols, activePatrol, advanceRecon}=require('./server/recon');
 const {createProgressionStore,awardLoot}=require('./server/progression');
+const {OUTBREAK_WAVES,outbreakWave,waveClearScrap}=require('./server/zombies');
 const arenaSize={width:2000,height:1200};
 function resolvePosition(x,y,radius=18,size=arenaSize){
   for(const obstacle of obstacles){
@@ -23,31 +24,32 @@ const uid=()=>crypto.randomBytes(5).toString('hex'),rand=(a,b)=>a+Math.random()*
 function send(p,data){if(p&&!p.closed)try{p.socket.write(frame(Buffer.from(JSON.stringify(data))))}catch{}}
 function broadcast(room,data){for(const p of room.players.values())send(p,data)}
 function frame(payload){const n=payload.length,h=n<126?Buffer.from([129,n]):n<65536?Buffer.from([129,126,n>>8,n&255]):Buffer.from([129,127,0,0,0,0,(n/16777216)&255,(n/65536)&255,(n/256)&255,n&255]);return Buffer.concat([h,payload])}
-function summary(r){return {code:r.code,host:r.host,mode:r.mode||'coop',mission:r.mission||'raid',difficulty:r.difficulty||'veteran',maxWave:r.mission==='recon'?0:r.mission==='outbreak'?6:4,...(r.surveyed&&{surveyed:[...r.surveyed]}),phase:r.phase,wave:r.wave,lives:r.lives,players:[...r.players.values()].map(x=>({id:x.id,name:x.name,cls:x.cls,hp:Math.ceil(x.hp),maxHp:x.maxHp,x:Math.round(x.x),y:Math.round(x.y),level:x.level,xp:x.xp,points:x.points,kills:x.kills,upgrades:x.upgrades,equipment:{armorPlating:x.equipment?.armorPlating===true},inventory:{scrap:x.inventory?.scrap||0},alive:x.alive,angle:x.angle||0,firing:!!x.firing,ammo:x.ammo??30,reloading:Date.now()<(x.reloadAt||0),abilityReady:Date.now()>x.abilityAt}))}}
+function summary(r){return {code:r.code,host:r.host,mode:r.mode||'coop',mission:r.mission||'raid',difficulty:r.difficulty||'veteran',maxWave:r.mission==='recon'?0:r.mission==='outbreak'?OUTBREAK_WAVES.length:4,...(r.surveyed&&{surveyed:[...r.surveyed]}),phase:r.phase,wave:r.wave,lives:r.lives,players:[...r.players.values()].map(x=>({id:x.id,name:x.name,cls:x.cls,hp:Math.ceil(x.hp),maxHp:x.maxHp,x:Math.round(x.x),y:Math.round(x.y),level:x.level,xp:x.xp,points:x.points,kills:x.kills,upgrades:x.upgrades,equipment:{armorPlating:x.equipment?.armorPlating===true},inventory:{scrap:x.inventory?.scrap||0},alive:x.alive,angle:x.angle||0,firing:!!x.firing,ammo:x.ammo??30,reloading:Date.now()<(x.reloadAt||0),abilityReady:Date.now()>x.abilityAt}))}}
 function err(p,message){send(p,{type:'error',message})}
 function remove(p){if(!p.room)return;const r=rooms.get(p.room);if(!r)return;r.players.delete(p.id);if(r.host===p.id)r.host=r.players.keys().next().value;if(!r.players.size)rooms.delete(r.code);else broadcast(r,{type:'room',room:summary(r)});p.room=null}
 function spawn(r,boss=false,placement){
   const d=DIFFICULTIES[r.difficulty],outbreak=r.mission==='outbreak';
   let x,y,kind;
-  if(placement){
+  if(placement&&Number.isFinite(placement.x)&&Number.isFinite(placement.y)){
     ({x,y,kind}=placement);
   }else{
     const side=Math.floor(Math.random()*4);
     x=side===0?60:side===1?1940:rand(60,1940);
     y=side===2?60:side===3?1140:rand(60,1140);
     const roll=Math.random();
-    kind=boss?(outbreak?'harvester':'warden'):!outbreak?'drone':r.wave>=4&&roll<.16?'bloater':r.wave>=2&&roll<.45?'runner':r.wave>=3&&roll<.62?'spitter':'shambler';
+    kind=placement?.kind|| (boss?(outbreak?'harvester':'warden'):!outbreak?'drone':r.wave>=4&&roll<.16?'bloater':r.wave>=2&&roll<.45?'runner':r.wave>=3&&roll<.62?'spitter':'shambler');
   }
   const hp=Math.ceil((boss?(outbreak?1250:1100)+(r.players.size-1)*500:kind==='bloater'?115+14*r.wave:kind==='runner'?30+8*r.wave:kind==='spitter'?45+9*r.wave:38+12*r.wave)*(r.mode==='solo'?.76:1)*d.enemyHp);
-  return {id:uid(),x,y,hp,maxHp:hp,r:boss?78:kind==='bloater'?30:kind==='runner'?17:20,boss,kind,home:placement,hitAt:0,attackAt:0,phase:1,speed:(kind==='runner'?190:kind==='bloater'?55:kind==='spitter'?88:boss?80:105)*d.enemySpeed};
+  return {id:uid(),x,y,hp,maxHp:hp,r:boss?78:kind==='bloater'?30:kind==='runner'?17:20,boss,kind,home:placement&&Number.isFinite(placement.x)&&Number.isFinite(placement.y)?placement:undefined,hitAt:0,attackAt:0,phase:1,speed:(kind==='runner'?190:kind==='bloater'?55:kind==='spitter'?88:boss?80:105)*d.enemySpeed};
 }
-function nextWave(r){r.wave++;r.enemies=[];r.bullets=[];r.next=0;const boss=r.wave===(r.mission==='outbreak'?6:4),d=DIFFICULTIES[r.difficulty];const count=boss?1:Math.max(2,Math.ceil((r.mission==='outbreak'?4+r.wave*3:3+r.wave*2+(r.players.size-1)*2)*(r.mode==='solo'?.82:1)*d.spawns));for(let n=0;n<count;n++)r.enemies.push(spawn(r,boss));broadcast(r,{type:'notice',message:boss?'BOSS INBOUND — '+(r.mission==='outbreak'?'THE HARVESTER':'THE WARDEN TITAN'):(r.mission==='outbreak'?'INFECTION SURGE ':'HOSTILE WAVE ')+r.wave+' — '+r.enemies.length+' CONTACTS'})}
+function nextWave(r){r.wave++;r.enemies=[];r.bullets=[];r.next=0;const d=DIFFICULTIES[r.difficulty],outbreak=r.mission==='outbreak',definition=outbreak?outbreakWave(r.wave,(r.mode==='solo'?.82:1)*d.spawns):null,boss=outbreak?!!definition?.boss:r.wave===4;if(outbreak){for(const kind of definition?.enemies||[])r.enemies.push(spawn(r,boss,{kind}))}else{const count=boss?1:Math.max(2,Math.ceil((3+r.wave*2+(r.players.size-1)*2)*(r.mode==='solo'?.82:1)*d.spawns));for(let n=0;n<count;n++)r.enemies.push(spawn(r,boss))}broadcast(r,{type:'notice',message:boss?'BOSS INBOUND — '+(outbreak?'THE HARVESTER':'THE WARDEN TITAN'):(outbreak?'INFECTION SURGE ':'HOSTILE WAVE ')+r.wave+' — '+r.enemies.length+' CONTACTS'})}
 function startedMessage(r,resumed){
   return {type:'started',room:summary(r),resumed,district:r.mission==='recon'?district:undefined};
 }
 function start(r){
   r.phase='playing';
   r.wave=0;
+  r.completedWave=0;
   r.lives=Math.max(1,(r.mode==='solo'?6:4)+DIFFICULTIES[r.difficulty].lives);
   r.next=0;
   r.bullets=[];
@@ -67,6 +69,22 @@ function start(r){
 }
 function finish(r,won){r.phase=won?'won':'lost';broadcast(r,{type:'finished',won,room:summary(r)})}
 function reward(p,amount){p.xp+=amount;while(p.xp>=p.level*90){p.xp-=p.level*90;p.level++;p.points++;send(p,{type:'notice',message:'LEVEL '+p.level+' — UPGRADE AVAILABLE'})}}
+function completeOutbreakWave(r){
+  if(r.mission!=='outbreak'||r.completedWave===r.wave)return;
+  r.completedWave=r.wave;
+  const amount=waveClearScrap(r.wave);
+  for(const p of r.players.values()){
+    if(p.closed)continue;
+    try{
+      p.inventory=progression.grantScrap(p.profileToken,amount);
+      send(p,{type:'loot',item:'scrap',amount,inventory:p.inventory,source:'wave-clear',wave:r.wave});
+    }catch(error){
+      console.error('Could not persist wave-clear salvage:',error.message);
+      send(p,{type:'notice',message:'WAVE BONUS STORAGE UNAVAILABLE — REWARD NOT SAVED'});
+    }
+  }
+  broadcast(r,{type:'notice',message:'INFECTION WAVE '+r.wave+' CLEARED — '+amount+' BONUS SCRAP BANKED'});
+}
 function shoot(r,p,a,enemy=false){const damage=enemy?12*DIFFICULTIES[r.difficulty].enemyDamage:classes[p.cls].damage*(1+.22*p.upgrades.damage);r.bullets.push({x:p.x,y:p.y,vx:Math.cos(a)*(enemy?350:800),vy:Math.sin(a)*(enemy?350:800),damage,ttl:enemy?2.2:1.8,enemy,id:p.id})}
 function handle(p,m){if(!m||typeof m!=='object')return;
 if(m.type==='resume'){const code=String(m.code||'').toUpperCase().replace(/[^A-F0-9]/g,'');const r=rooms.get(code),token=String(m.token||'');if(!r||!token||token.length!==48)return err(p,'Session expired — create or join a squad again');const prior=[...r.players.values()].find(x=>x.resumeToken===token&&(!x.disconnectedAt||Date.now()-x.disconnectedAt<90000));if(!prior)return err(p,'Session expired — create or join a squad again');const sock=p.socket,buffer=p.buffer,oldId=p.id;prior.closed=true;prior.room=null;try{prior.socket.destroy()}catch{}players.delete(oldId);players.delete(prior.id);Object.assign(p,prior,{socket:sock,buffer,room:r.code,closed:false,disconnectedAt:0,mx:0,my:0,firing:false,useAbility:false});r.players.set(p.id,p);players.set(p.id,p);send(p,{type:'welcome',you:p.id,code:r.code,resumeToken:p.resumeToken,profileToken:p.profileToken,resumed:true});broadcast(r,{type:'room',room:summary(r)});if(r.phase==='playing')send(p,startedMessage(r,true));else if(r.phase==='won'||r.phase==='lost')send(p,{type:'finished',won:r.phase==='won',room:summary(r)});return}
@@ -124,7 +142,7 @@ for(const e of r.enemies){if(e.hp<=0)continue;
   }
   const p=targets.reduce((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)<Math.hypot(b.x-e.x,b.y-e.y)?a:b),angle=Math.atan2(p.y-e.y,p.x-e.x),d=Math.hypot(p.x-e.x,p.y-e.y);if(e.boss){e.phase=e.hp/e.maxHp<.35?3:e.hp/e.maxHp<.7?2:1;if(d>180){e.x+=Math.cos(angle)*e.speed*dt;e.y+=Math.sin(angle)*e.speed*dt}if(now>e.attackAt){for(let a=0;a<Math.PI*2;a+=Math.PI/(5+e.phase*2))shoot(r,{x:e.x,y:e.y,id:e.id,cls:'assault',upgrades:{damage:0}},a,true);e.attackAt=now+(2100-e.phase*330)/DIFFICULTIES[r.difficulty].enemySpeed}}else{if(e.kind==='spitter'&&d<500&&d>160&&now>e.attackAt){shoot(r,{x:e.x,y:e.y,id:e.id,cls:'assault',upgrades:{damage:0}},angle,true);e.attackAt=now+1900/DIFFICULTIES[r.difficulty].enemySpeed}const safe=e.kind==='spitter'?190:35;if(d>safe){e.x+=Math.cos(angle)*e.speed*dt;e.y+=Math.sin(angle)*e.speed*dt}for(const other of r.enemies){if(other===e||other.hp<=0)continue;const dx=e.x-other.x,dy=e.y-other.y,sep=Math.hypot(dx,dy)||1;if(sep<e.r+other.r+10){const push=(e.r+other.r+10-sep)*.16;e.x+=dx/sep*push;e.y+=dy/sep*push}}if(d<e.r+24&&now>e.hitAt){if(now>(p.protectedUntil||0)){p.hp=Math.max(0,p.hp-(e.kind==='bloater'?18:9)*DIFFICULTIES[r.difficulty].enemyDamage);p.protectedUntil=now+650}e.hitAt=now+(e.kind==='runner'?1100:1500)}}}
 for(const e of r.enemies){[e.x,e.y]=resolvePosition(e.x,e.y,Math.min(e.r,26),size)}
-for(const b of r.bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.ttl-=dt;if(obstacles.some(o=>Math.hypot(b.x-o.x,b.y-o.y)<o.r))b.ttl=0;if(b.ttl<=0)continue;if(b.enemy){for(const p of r.players.values()){if(!p.closed&&p.alive&&Math.hypot(b.x-p.x,b.y-p.y)<22){if(now>(p.protectedUntil||0)){p.hp=Math.max(0,p.hp-b.damage);p.protectedUntil=now+650}b.ttl=0;break}}}else{for(const e of r.enemies){if(e.hp>0&&Math.hypot(b.x-e.x,b.y-e.y)<e.r+5){e.hp-=b.damage;b.ttl=0;if(e.hp<=0){const p=r.players.get(b.id);if(p){p.kills++;reward(p,e.boss?450:e.kind==='bloater'?42:e.kind==='spitter'?34:24);try{send(p,awardLoot(p,e,progression))}catch(error){console.error('Could not persist salvage:',error.message);send(p,{type:'notice',message:'SALVAGE STORAGE UNAVAILABLE — REWARD NOT SAVED'})}}if(e.boss){finish(r,true);break}}break}}}}
+for(const b of r.bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.ttl-=dt;if(obstacles.some(o=>Math.hypot(b.x-o.x,b.y-o.y)<o.r))b.ttl=0;if(b.ttl<=0)continue;if(b.enemy){for(const p of r.players.values()){if(!p.closed&&p.alive&&Math.hypot(b.x-p.x,b.y-p.y)<22){if(now>(p.protectedUntil||0)){p.hp=Math.max(0,p.hp-b.damage);p.protectedUntil=now+650}b.ttl=0;break}}}else{for(const e of r.enemies){if(e.hp>0&&Math.hypot(b.x-e.x,b.y-e.y)<e.r+5){e.hp-=b.damage;b.ttl=0;if(e.hp<=0){const p=r.players.get(b.id);if(p){p.kills++;reward(p,e.boss?450:e.kind==='bloater'?42:e.kind==='spitter'?34:24);try{send(p,awardLoot(p,e,progression))}catch(error){console.error('Could not persist salvage:',error.message);send(p,{type:'notice',message:'SALVAGE STORAGE UNAVAILABLE — REWARD NOT SAVED'})}}if(e.boss){completeOutbreakWave(r);finish(r,true);break}}break}}}}
 r.bullets=r.bullets.filter(b=>b.ttl>0);r.enemies=r.enemies.filter(e=>e.hp>0);for(const p of r.players.values()){if(p.alive&&p.hp<=0){p.alive=false;p.useAbility=false;if(r.lives>0){r.lives--;p.respawnAt=now+4000}else p.respawnAt=0}}
 if(r.phase!=='playing')continue;
 if(![...r.players.values()].some(p=>p.alive||p.respawnAt)){finish(r,false);continue}
@@ -134,7 +152,7 @@ if(recon){
     continue;
   }
 }else{
-  if(r.enemies.length===0&&!r.next)r.next=now+2600;
+  if(r.enemies.length===0&&!r.next){if(r.mission==='outbreak')completeOutbreakWave(r);r.next=now+2600}
   if(r.next&&now>=r.next)nextWave(r);
 }
 broadcast(r,{type:'snapshot',state:{...summary(r),enemies:r.enemies.map(e=>({id:e.id,x:Math.round(e.x),y:Math.round(e.y),hp:Math.ceil(e.hp),maxHp:e.maxHp,boss:e.boss,kind:e.kind,phase:e.phase,r:e.r})),bullets:r.bullets.map(b=>({x:Math.round(b.x),y:Math.round(b.y),enemy:b.enemy})),nextWave:r.next?Math.max(0,Math.ceil((r.next-now)/1000)):0}})

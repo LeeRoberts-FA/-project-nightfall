@@ -53,4 +53,6 @@ The server sends the versioned district layout when the mission starts or reconn
 
 Enemy kills award server-calculated salvage: 2 scrap for common infected, 3 for runners, 5 for spitters or drones, 8 for bloaters and 100 for a boss. Scrap is included in the live HUD and mission report, and is shared across that operative's later missions. The browser keeps an opaque profile token in local storage; the server hashes it before saving the inventory.
 
+Blackwater Outbreak also uses a server-authored six-stage roster: five fixed infected compositions followed by the Harvester. Clearing a wave grants every connected squad member a wave-specific scrap bonus (5–50 scrap); the server persists each bonus with the operative's salvage inventory.
+
 The local server stores profiles in `.nightfall-profiles.json`. Set `NIGHTFALL_DATA_FILE` to a file on a durable mounted volume in deployments; ephemeral filesystems lose progression when the service is replaced. The token is a bearer credential, not an account or recovery system, so clearing browser storage loses access to that profile. Scrap currently accumulates but cannot yet be spent or crafted.

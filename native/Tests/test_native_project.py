@@ -52,6 +52,10 @@ class NativeProjectTest(unittest.TestCase):
         self.assertEqual(manifest["districtId"], self.data["id"])
         self.assertEqual(manifest["units"], self.data["units"])
         self.assertEqual(manifest["streamingStatus"], "manifest-only")
+        self.assertEqual(manifest["activation"], {"preloadDistance": 1800})
+        package_rules = manifest["packageRules"]
+        self.assertEqual(package_rules["baseRoot"], "/Game/Nightfall/Maps/Chunks/")
+        self.assertEqual(package_rules["dlcRoot"], "/Game/Nightfall/DLC/Blackwater/Maps/Chunks/")
         self.assertTrue(manifest["persistentOwners"])
         chunks = manifest["chunks"]
         self.assertEqual(len(chunks), len(self.data["districts"]))
@@ -66,8 +70,11 @@ class NativeProjectTest(unittest.TestCase):
             if index:
                 self.assertEqual(chunks[index - 1]["endsAt"], chunk["startsAt"])
             self.assertTrue(chunk["id"] and chunk["name"])
-            self.assertTrue(chunk["levelPackage"].startswith("/Game/Nightfall/Maps/Chunks/"))
+            package_root = package_rules["dlcRoot"] if chunk["optionalDLC"] else package_rules["baseRoot"]
+            self.assertTrue(chunk["levelPackage"].startswith(package_root))
+            self.assertGreater(len(chunk["levelPackage"]), len(package_root))
             self.assertNotIn("..", chunk["levelPackage"])
+            self.assertNotIn("\\", chunk["levelPackage"])
             self.assertNotIn(chunk["id"], {entry["id"] for entry in chunks[:index]})
             self.assertNotIn(chunk["levelPackage"], packages)
             packages.add(chunk["levelPackage"])

@@ -1,0 +1,35 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { createProgressionStore, scrapDrop, awardLoot } = require('../server/progression');
+
+const profileFile = path.join(__dirname, `.progression-test-${process.pid}.json`);
+
+test('enemy salvage is server-valued and inventory survives a store restart', () => {
+  try {
+    const first = createProgressionStore(profileFile);
+    const { token, inventory } = first.attach();
+    assert.match(token, /^[a-f0-9]{64}$/);
+    assert.deepEqual(inventory, { scrap: 0 });
+
+    const player = { profileToken: token };
+    const earned = awardLoot(player, { kind: 'runner' }, first);
+    assert.equal(earned.amount, 3);
+    assert.deepEqual(earned.inventory, { scrap: 3 });
+    assert.equal(scrapDrop({ kind: 'bloater' }), 8);
+    assert.equal(scrapDrop({ kind: 'spitter' }), 5);
+    assert.equal(scrapDrop({ kind: 'shambler' }), 2);
+    assert.equal(scrapDrop({ boss: true, kind: 'warden' }), 100);
+
+    const restarted = createProgressionStore(profileFile);
+    assert.deepEqual(restarted.attach(token).inventory, { scrap: 3 });
+    assert.deepEqual(awardLoot(player, { boss: true }, restarted).inventory, { scrap: 103 });
+    assert.notEqual(first.attach('client-injected-inventory-token').token, 'client-injected-inventory-token');
+  } finally {
+    fs.rmSync(profileFile, { force: true });
+    fs.rmSync(profileFile + '.tmp', { force: true });
+  }
+});

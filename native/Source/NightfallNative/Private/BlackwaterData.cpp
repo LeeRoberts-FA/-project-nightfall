@@ -48,6 +48,46 @@ bool ReadSites(const FJsonObject& Object, const TCHAR* Key, int32 Count, TArray<
     }
     return true;
 }
+
+bool ReadStringArray(const FJsonObject& Object, const TCHAR* Key, TArray<FString>& Values)
+{
+    const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;
+    if (!Object.TryGetArrayField(Key, Items))
+    {
+        return false;
+    }
+    for (const TSharedPtr<FJsonValue>& Item : *Items)
+    {
+        FString Value;
+        if (!Item->TryGetString(Value) || Value.IsEmpty())
+        {
+            return false;
+        }
+        Values.Add(MoveTemp(Value));
+    }
+    return true;
+}
+
+bool ReadIntArray(const FJsonObject& Object, const TCHAR* Key, TArray<int32>& Values)
+{
+    const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;
+    if (!Object.TryGetArrayField(Key, Items))
+    {
+        return false;
+    }
+    for (const TSharedPtr<FJsonValue>& Item : *Items)
+    {
+        double Number = -1;
+        if (!Item->TryGetNumber(Number) || !FMath::IsFinite(Number)
+            || Number < 0 || Number > TNumericLimits<int32>::Max()
+            || FMath::FloorToDouble(Number) != Number)
+        {
+            return false;
+        }
+        Values.Add(static_cast<int32>(Number));
+    }
+    return true;
+}
 }
 
 bool FBlackwaterData::Load(FBlackwaterData& Result)
@@ -88,6 +128,7 @@ bool FBlackwaterData::Load(FBlackwaterData& Result)
         UE_LOG(LogTemp, Error, TEXT("Blackwater district schema or required fields are invalid"));
         return false;
     }
+    Data.Id = Id;
 
     double LastStart = -TNumericLimits<double>::Max();
     for (const TSharedPtr<FJsonValue>& Value : *Regions)
@@ -133,8 +174,147 @@ bool FBlackwaterData::Load(FBlackwaterData& Result)
             return false;
         }
     }
+
+    FString ChunkSource;
+    const FString ChunkFilename = FPaths::ProjectContentDir() / TEXT("Data/BlackwaterChunks.json");
+    TSharedPtr<FJsonObject> ChunkManifest;
+    const TArray<TSharedPtr<FJsonValue>>* ChunkValues = nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* PersistentOwners = nullptr;
+    double ChunkSchema = 0;
+    FString ChunkDistrictId;
+    FString ChunkUnits;
+    FString StreamingStatus;
+    if (!FFileHelper::LoadFileToString(ChunkSource, *ChunkFilename)
+        || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(ChunkSource), ChunkManifest)
+        || !ChunkManifest.IsValid()
+        || !ChunkManifest->TryGetNumberField(TEXT("schema"), ChunkSchema) || ChunkSchema != 1
+        || !ChunkManifest->TryGetStringField(TEXT("districtId"), ChunkDistrictId) || ChunkDistrictId != Data.Id
+        || !ChunkManifest->TryGetStringField(TEXT("units"), ChunkUnits) || ChunkUnits != TEXT("cm")
+        || !ChunkManifest->TryGetStringField(TEXT("streamingStatus"), StreamingStatus)
+        || StreamingStatus != TEXT("manifest-only")
+        || !ChunkManifest->TryGetArrayField(TEXT("persistentOwners"), PersistentOwners)
+        || PersistentOwners->IsEmpty()
+        || !ChunkManifest->TryGetArrayField(TEXT("chunks"), ChunkValues)
+        || ChunkValues->Num() != Data.Districts.Num())
+    {
+        UE_LOG(LogTemp, Error, TEXT("Blackwater chunk manifest schema or required fields are invalid"));
+        return false;
+    }
+    TSet<FString> PersistentOwnerIds;
+    for (const TSharedPtr<FJsonValue>& Value : *PersistentOwners)
+    {
+        FString Owner;
+        if (!Value->TryGetString(Owner) || Owner.IsEmpty() || PersistentOwnerIds.Contains(Owner))
+        {
+            return false;
+        }
+        Data.PersistentOwners.Add(Owner);
+        PersistentOwnerIds.Add(MoveTemp(Owner));
+    }
+
+    TSet<FString> ChunkIds;
+    TSet<FString> LevelPackages;
+    TSet<FString> OwnedSites;
+    TSet<FString> OwnedCaches;
+    TSet<FString> OwnedExtractions;
+    TSet<int32> OwnedPatrols;
+    const double HalfX = Data.Bounds.X * .5;
+    for (int32 Index = 0; Index < ChunkValues->Num(); ++Index)
+    {
+        const TSharedPtr<FJsonObject>* Entry = nullptr;
+        FBlackwaterChunk& Chunk = Data.Chunks.AddDefaulted_GetRef();
+        if (!(*ChunkValues)[Index]->TryGetObject(Entry)
+            || !(*Entry)->TryGetStringField(TEXT("id"), Chunk.Id) || Chunk.Id.IsEmpty()
+            || ChunkIds.Contains(Chunk.Id)
+            || !(*Entry)->TryGetStringField(TEXT("name"), Chunk.Name) || Chunk.Name.IsEmpty()
+            || !(*Entry)->TryGetNumberField(TEXT("startsAt"), Chunk.StartsAt)
+            || !(*Entry)->TryGetNumberField(TEXT("endsAt"), Chunk.EndsAt)
+            || !FMath::IsFinite(Chunk.StartsAt) || !FMath::IsFinite(Chunk.EndsAt)
+            || Chunk.StartsAt != Data.Districts[Index].StartsAt
+            || Chunk.EndsAt <= Chunk.StartsAt
+            || Chunk.EndsAt != (Index + 1 < Data.Districts.Num()
+                ? Data.Districts[Index + 1].StartsAt : HalfX)
+            || !(*Entry)->TryGetStringField(TEXT("levelPackage"), Chunk.LevelPackage)
+            || !Chunk.LevelPackage.StartsWith(TEXT("/Game/Nightfall/Maps/Chunks/"))
+            || Chunk.LevelPackage.Contains(TEXT(".."))
+            || LevelPackages.Contains(Chunk.LevelPackage)
+            || !(*Entry)->TryGetBoolField(TEXT("optionalDLC"), Chunk.bOptionalDLC)
+            || !ReadStringArray(**Entry, TEXT("siteIds"), Chunk.SiteIds)
+            || !ReadStringArray(**Entry, TEXT("cacheIds"), Chunk.CacheIds)
+            || !ReadStringArray(**Entry, TEXT("extractionIds"), Chunk.ExtractionIds)
+            || !ReadIntArray(**Entry, TEXT("patrolIndices"), Chunk.PatrolIndices))
+        {
+            UE_LOG(LogTemp, Error, TEXT("Blackwater chunk manifest contains an invalid chunk at index %d"), Index);
+            return false;
+        }
+        ChunkIds.Add(Chunk.Id);
+        LevelPackages.Add(Chunk.LevelPackage);
+        const auto OwnsLocation = [&Chunk](const FVector& Location)
+        {
+            return Location.X >= Chunk.StartsAt && Location.X < Chunk.EndsAt;
+        };
+        for (const FString& SiteId : Chunk.SiteIds)
+        {
+            const FBlackwaterSite* Site = Data.Sites.FindByPredicate(
+                [&SiteId](const FBlackwaterSite& Candidate) { return Candidate.Id == SiteId; });
+            if (!Site || !OwnsLocation(Site->Location) || OwnedSites.Contains(SiteId))
+            {
+                return false;
+            }
+            OwnedSites.Add(SiteId);
+        }
+        for (const FString& CacheId : Chunk.CacheIds)
+        {
+            const FBlackwaterSite* Cache = Data.Caches.FindByPredicate(
+                [&CacheId](const FBlackwaterSite& Candidate) { return Candidate.Id == CacheId; });
+            if (!Cache || !OwnsLocation(Cache->Location) || OwnedCaches.Contains(CacheId))
+            {
+                return false;
+            }
+            OwnedCaches.Add(CacheId);
+        }
+        for (const FString& ExtractionId : Chunk.ExtractionIds)
+        {
+            if (ExtractionId != Data.Extraction.Id || !OwnsLocation(Data.Extraction.Location)
+                || OwnedExtractions.Contains(ExtractionId))
+            {
+                return false;
+            }
+            OwnedExtractions.Add(ExtractionId);
+        }
+        for (int32 PatrolIndex : Chunk.PatrolIndices)
+        {
+            if (!Data.Patrols.IsValidIndex(PatrolIndex)
+                || !OwnsLocation(Data.Patrols[PatrolIndex].Location) || OwnedPatrols.Contains(PatrolIndex))
+            {
+                return false;
+            }
+            OwnedPatrols.Add(PatrolIndex);
+        }
+    }
+    if (OwnedSites.Num() != Data.Sites.Num() || OwnedCaches.Num() != Data.Caches.Num()
+        || OwnedExtractions.Num() != 1 || OwnedPatrols.Num() != Data.Patrols.Num())
+    {
+        return false;
+    }
     Result = MoveTemp(Data);
     return true;
+}
+
+const FBlackwaterChunk* FBlackwaterData::ChunkAt(double X) const
+{
+    if (!FMath::IsFinite(X) || X < -Bounds.X * .5 || X >= Bounds.X * .5)
+    {
+        return nullptr;
+    }
+    for (const FBlackwaterChunk& Chunk : Chunks)
+    {
+        if (X >= Chunk.StartsAt && X < Chunk.EndsAt)
+        {
+            return &Chunk;
+        }
+    }
+    return nullptr;
 }
 
 FString FBlackwaterData::DistrictAt(double X) const

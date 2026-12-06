@@ -15,6 +15,7 @@ from BuildNightfall import ART, verify_art
 class NativeProjectTest(unittest.TestCase):
     def setUp(self):
         self.data = json.loads((ROOT / "Content/Data/Blackwater.json").read_text(encoding="utf-8"))
+        self.chunks = json.loads((ROOT / "Content/Data/BlackwaterChunks.json").read_text(encoding="utf-8"))
         self.preview = json.loads((ROOT / "Content/Data/BlackwaterPreview.json").read_text(encoding="utf-8"))
 
     def test_autonomous_preview_respects_shared_placement_limit(self):
@@ -44,6 +45,67 @@ class NativeProjectTest(unittest.TestCase):
         for a,b in itertools.combinations(sites, 2):
             distance = sum((x-y)**2 for x,y in zip(a["location"], b["location"]))
             self.assertGreater(distance, (a["range"] + b["range"])**2)
+
+    def test_chunk_manifest_has_exclusive_complete_content_ownership(self):
+        manifest = self.chunks
+        self.assertEqual(manifest["schema"], 1)
+        self.assertEqual(manifest["districtId"], self.data["id"])
+        self.assertEqual(manifest["units"], self.data["units"])
+        self.assertEqual(manifest["streamingStatus"], "manifest-only")
+        self.assertTrue(manifest["persistentOwners"])
+        chunks = manifest["chunks"]
+        self.assertEqual(len(chunks), len(self.data["districts"]))
+        half_x = self.data["bounds"][0] / 2
+        self.assertEqual(chunks[0]["startsAt"], -half_x)
+        self.assertEqual(chunks[-1]["endsAt"], half_x)
+
+        owned_sites, owned_caches, owned_extractions, owned_patrols, packages = set(), set(), set(), set(), set()
+        for index, chunk in enumerate(chunks):
+            self.assertEqual(chunk["startsAt"], self.data["districts"][index]["startsAt"])
+            self.assertLess(chunk["startsAt"], chunk["endsAt"])
+            if index:
+                self.assertEqual(chunks[index - 1]["endsAt"], chunk["startsAt"])
+            self.assertTrue(chunk["id"] and chunk["name"])
+            self.assertTrue(chunk["levelPackage"].startswith("/Game/Nightfall/Maps/Chunks/"))
+            self.assertNotIn("..", chunk["levelPackage"])
+            self.assertNotIn(chunk["id"], {entry["id"] for entry in chunks[:index]})
+            self.assertNotIn(chunk["levelPackage"], packages)
+            packages.add(chunk["levelPackage"])
+
+            def assert_owned(items, ownership, entity_id, x):
+                self.assertIn(entity_id, items)
+                self.assertGreaterEqual(x, chunk["startsAt"])
+                self.assertLess(x, chunk["endsAt"])
+                self.assertNotIn(entity_id, ownership)
+                ownership.add(entity_id)
+
+            for site_id in chunk["siteIds"]:
+                site = next(site for site in self.data["sites"] if site["id"] == site_id)
+                assert_owned({site["id"] for site in self.data["sites"]}, owned_sites,
+                             site_id, site["location"][0])
+            for cache_id in chunk["cacheIds"]:
+                cache = next(cache for cache in self.data["caches"] if cache["id"] == cache_id)
+                assert_owned({cache["id"] for cache in self.data["caches"]}, owned_caches,
+                             cache_id, cache["location"][0])
+            for extraction_id in chunk["extractionIds"]:
+                extraction = self.data["extraction"]
+                self.assertEqual(extraction_id, extraction["id"])
+                self.assertGreaterEqual(extraction["location"][0], chunk["startsAt"])
+                self.assertLess(extraction["location"][0], chunk["endsAt"])
+                self.assertNotIn(extraction_id, owned_extractions)
+                owned_extractions.add(extraction_id)
+            for patrol_index in chunk["patrolIndices"]:
+                self.assertLess(patrol_index, len(self.data["patrols"]))
+                patrol = self.data["patrols"][patrol_index]
+                self.assertGreaterEqual(patrol["location"][0], chunk["startsAt"])
+                self.assertLess(patrol["location"][0], chunk["endsAt"])
+                self.assertNotIn(patrol_index, owned_patrols)
+                owned_patrols.add(patrol_index)
+
+        self.assertEqual(owned_sites, {site["id"] for site in self.data["sites"]})
+        self.assertEqual(owned_caches, {cache["id"] for cache in self.data["caches"]})
+        self.assertEqual(owned_extractions, {self.data["extraction"]["id"]})
+        self.assertEqual(owned_patrols, set(range(len(self.data["patrols"]))))
 
     def test_project_cooks_map_and_district_data(self):
         project = json.loads((ROOT / "ProjectNightfall.uproject").read_text(encoding="utf-8"))

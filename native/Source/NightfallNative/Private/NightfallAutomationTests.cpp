@@ -19,6 +19,20 @@ bool FNightfallBlackwaterDataTest::RunTest(const FString& Parameters)
     }
     TestEqual(TEXT("Recon has three survey sites"), Data.Sites.Num(), int32(Nightfall::Recon::SiteCount));
     TestEqual(TEXT("The east railway has a district name"), Data.DistrictAt(9240), FString(TEXT("Signal Railway")));
+    const FBlackwaterChunk* Railway = Data.ChunkAt(9240);
+    TestNotNull(TEXT("The railway chunk owns its matching location"), Railway);
+    if (Railway)
+    {
+        TestEqual(TEXT("The railway chunk has a stable ID"), Railway->Id, FString(TEXT("signal-railway")));
+    }
+    const FBlackwaterChunk* Floodworks = Data.ChunkAt(-900);
+    TestNotNull(TEXT("The boundary belongs to the eastern chunk"), Floodworks);
+    if (Floodworks)
+    {
+        TestEqual(TEXT("Chunk boundaries select the next owner"), Floodworks->Id,
+            FString(TEXT("east-floodworks")));
+    }
+    TestNull(TEXT("The chunk manifest rejects coordinates outside the map"), Data.ChunkAt(13500));
     Nightfall::Recon::Progress Squad;
     TestFalse(TEXT("Evacuation begins locked"), Squad.Extract());
     for (uint8 Index : {uint8(2), uint8(0), uint8(1)})

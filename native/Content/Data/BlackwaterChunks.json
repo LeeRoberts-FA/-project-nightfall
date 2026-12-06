@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "districtId": "blackwater-signal",
+  "units": "cm",
+  "streamingStatus": "manifest-only",
+  "persistentOwners": [
+    "world-boundary",
+    "main-roads",
+    "global-lighting"
+  ],
+  "chunks": [
+    {
+      "id": "quarantine-row",
+      "name": "Quarantine Row",
+      "startsAt": -13500,
+      "endsAt": -900,
+      "levelPackage": "/Game/Nightfall/Maps/Chunks/L_QuarantineRow",
+      "optionalDLC": false,
+      "siteIds": ["triage"],
+      "cacheIds": ["med-locker"],
+      "extractionIds": [],
+      "patrolIndices": [0, 1, 7, 8, 12]
+    },
+    {
+      "id": "east-floodworks",
+      "name": "East Floodworks",
+      "startsAt": -900,
+      "endsAt": 7100,
+      "levelPackage": "/Game/Nightfall/Maps/Chunks/L_EastFloodworks",
+      "optionalDLC": false,
+      "siteIds": ["pump"],
+      "cacheIds": ["rail-locker"],
+      "extractionIds": [],
+      "patrolIndices": [2, 3, 4, 9, 13]
+    },
+    {
+      "id": "signal-railway",
+      "name": "Signal Railway",
+      "startsAt": 7100,
+      "endsAt": 13500,
+      "levelPackage": "/Game/Nightfall/Maps/Chunks/L_SignalRailway",
+      "optionalDLC": false,
+      "siteIds": ["relay"],
+      "cacheIds": [],
+      "extractionIds": ["evac"],
+      "patrolIndices": [5, 6, 10, 11]
+    }
+  ]
+}

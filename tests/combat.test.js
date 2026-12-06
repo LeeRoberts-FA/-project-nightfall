@@ -1,12 +1,40 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
+const crypto=require('node:crypto');
 const progressionFile=path.join(__dirname,'.nightfall-combat-'+process.pid+'.json');
 process.env.NIGHTFALL_DATA_FILE=progressionFile;
 process.env.PORT='0';
+const rifleProfileToken='c'.repeat(64);
+const rifleProfileId=crypto.createHash('sha256').update(rifleProfileToken).digest('hex');
+fs.writeFileSync(progressionFile,JSON.stringify({version:1,profiles:{[rifleProfileId]:{scrap:100,armorPlating:false}}}));
 const {server,rooms,tick,handle,resolvePosition}=require('../server');
 const base=Date.now();
 function operative(id){return {id,socket:{write(){}},buffer:Buffer.alloc(0),room:null,mx:0,my:0,angle:0,firing:false,useAbility:false,shootAt:0,abilityAt:0,points:0,kills:0,xp:0,level:1,upgrades:{damage:0,armor:0,mobility:0}}}
+test('rifle tuning purchase trusts persistent server salvage and changes authoritative shot damage',()=>{
+ const player=operative('rifle-upgrade');
+ handle(player,{type:'create',mode:'solo',mission:'raid',profileToken:rifleProfileToken,inventory:{scrap:99999}});
+ assert.equal(player.inventory.scrap,100,'client-provided salvage is ignored');
+ handle(player,{type:'start'});
+ handle(player,{type:'craft',item:'rifle-tuning'});
+ assert.equal(player.inventory.scrap,0);
+ assert.equal(player.equipment.rifleDamage,true);
+ handle(player,{type:'craft',item:'rifle-tuning'});
+ assert.equal(player.inventory.scrap,0,'a second purchase cannot spend or grant anything');
+
+ const returning=operative('rifle-upgrade-returning');
+ handle(returning,{type:'create',mode:'solo',mission:'raid',profileToken:rifleProfileToken});
+ assert.equal(returning.inventory.scrap,0);
+ assert.equal(returning.equipment.rifleDamage,true,'the rifle tier is loaded from the persistent profile');
+
+ const room=rooms.get(player.room);
+ player.firing=true;
+ tick(.01,Date.now()+10000);
+ const shot=room.bullets.find(bullet=>bullet.id===player.id);
+ assert.equal(shot.damage,22*1.15,'the server applies the permanent rifle tier to weapon damage');
+ rooms.delete(room.code);
+ rooms.delete(returning.room);
+});
 test('collision keeps players outside authored car cover',()=>{const o=require('../public/arena.json').obstacles[0];const p=resolvePosition(o.x,o.y);assert.ok(Math.hypot(p[0]-o.x,p[1]-o.y)>=o.r+18-1e-6)});
 test('both Recruit solo operations are winnable through actual combat and award XP',()=>{
  for(const mission of ['raid','outbreak']){const p=operative(mission);handle(p,{type:'create',mode:'solo',mission,difficulty:'recruit',name:'QA',cls:'assault'});handle(p,{type:'start'});const r=rooms.get(p.room);let now=base,maxWave=0,reloads=0,lastAmmo=30;

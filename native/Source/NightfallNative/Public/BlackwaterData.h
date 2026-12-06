@@ -42,6 +42,9 @@ struct FBlackwaterData
     FString Id;
     FVector2D Bounds = FVector2D::ZeroVector;
     FVector Spawn = FVector::ZeroVector;
+    double ChunkPreloadDistance = 0;
+    FString BaseChunkPackageRoot;
+    FString DLCChunkPackageRoot;
     TArray<FBlackwaterDistrict> Districts;
     TArray<FString> PersistentOwners;
     TArray<FBlackwaterChunk> Chunks;
@@ -52,5 +55,6 @@ struct FBlackwaterData
 
     static bool Load(FBlackwaterData& Result);
     const FBlackwaterChunk* ChunkAt(double X) const;
+    TArray<const FBlackwaterChunk*> ChunksToActivate(double X, bool bOptionalDLCInstalled) const;
     FString DistrictAt(double X) const;
 };

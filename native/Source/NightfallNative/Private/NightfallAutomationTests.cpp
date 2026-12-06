@@ -32,6 +32,25 @@ bool FNightfallBlackwaterDataTest::RunTest(const FString& Parameters)
         TestEqual(TEXT("Chunk boundaries select the next owner"), Floodworks->Id,
             FString(TEXT("east-floodworks")));
     }
+    const TArray<const FBlackwaterChunk*> MidpointCandidates = Data.ChunksToActivate(2500, false);
+    TestEqual(TEXT("A chunk midpoint activates only its owner"), MidpointCandidates.Num(), 1);
+    const TArray<const FBlackwaterChunk*> BoundaryCandidates = Data.ChunksToActivate(-1000, false);
+    TestEqual(TEXT("The preload window includes the adjacent chunk"), BoundaryCandidates.Num(), 2);
+    if (BoundaryCandidates.Num() == 2)
+    {
+        TestEqual(TEXT("Adjacent activation candidates stay in world order"),
+            BoundaryCandidates[0]->Id, FString(TEXT("quarantine-row")));
+        TestEqual(TEXT("The current chunk remains a candidate"),
+            BoundaryCandidates[1]->Id, FString(TEXT("east-floodworks")));
+    }
+    FBlackwaterData WithOptionalDLC = Data;
+    WithOptionalDLC.Chunks[1].bOptionalDLC = true;
+    TestEqual(TEXT("An adjacent optional-DLC chunk is omitted when unavailable"),
+        WithOptionalDLC.ChunksToActivate(-1000, false).Num(), 1);
+    TestEqual(TEXT("An adjacent optional-DLC chunk is activated when installed"),
+        WithOptionalDLC.ChunksToActivate(-1000, true).Num(), 2);
+    TestEqual(TEXT("Coordinates outside the world have no activation candidates"),
+        Data.ChunksToActivate(13500, false).Num(), 0);
     TestNull(TEXT("The chunk manifest rejects coordinates outside the map"), Data.ChunkAt(13500));
     Nightfall::Recon::Progress Squad;
     TestFalse(TEXT("Evacuation begins locked"), Squad.Extract());

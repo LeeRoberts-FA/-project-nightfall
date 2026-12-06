@@ -608,6 +608,160 @@
         4.0
       ],
       "watts": 780
+    },
+    {
+      "kind": "surface",
+      "material": "Rust",
+      "location": [
+        31.0,
+        -64.3,
+        0.12
+      ],
+      "size": [
+        28,
+        1.45,
+        0.24
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Water",
+      "location": [
+        33.0,
+        -66.4,
+        0.045
+      ],
+      "size": [
+        25,
+        2.75,
+        0.09
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Concrete",
+      "location": [
+        32.5,
+        -67.95,
+        0.34
+      ],
+      "size": [
+        27,
+        0.6,
+        0.68
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Rust",
+      "location": [
+        -26.0,
+        13.5,
+        0.11
+      ],
+      "size": [
+        23,
+        3.0,
+        0.22
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Paint",
+      "location": [
+        -33.5,
+        13.5,
+        0.58
+      ],
+      "size": [
+        4.5,
+        1.7,
+        0.9
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Paint",
+      "location": [
+        -28.6,
+        13.7,
+        0.76
+      ],
+      "size": [
+        3.2,
+        1.7,
+        1.25
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Paint",
+      "location": [
+        -24.6,
+        13.4,
+        0.52
+      ],
+      "size": [
+        4.1,
+        1.4,
+        0.8
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Rust",
+      "location": [
+        69.5,
+        19.1,
+        0.185
+      ],
+      "size": [
+        12,
+        3.4,
+        0.37
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Paint",
+      "location": [
+        66.0,
+        19.0,
+        0.83
+      ],
+      "size": [
+        3.6,
+        2.2,
+        1.06
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Paint",
+      "location": [
+        71.1,
+        19.1,
+        0.93
+      ],
+      "size": [
+        4.4,
+        2.1,
+        1.27
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Paint",
+      "location": [
+        36.0,
+        -64.1,
+        0.6
+      ],
+      "size": [
+        3.2,
+        1.15,
+        0.96
+      ]
     }
   ]
 }

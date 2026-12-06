@@ -145,3 +145,41 @@ test('HTTP security baseline applies across successful and error responses', asy
   }
  }finally{proc.kill()}
 });
+
+test('standalone armory syncs persistent inventory and crafts without joining an operation',async()=>{
+ const port=30500+Math.floor(Math.random()*500),dataFile=path.join(__dirname,`.armory-server-${process.pid}.json`),profileToken='b'.repeat(64);
+ const {createProgressionStore}=require('../server/progression');
+ createProgressionStore(dataFile).grantScrap(profileToken,150);
+ const proc=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:String(port),NIGHTFALL_DATA_FILE:dataFile}}),sockets=[];
+ try{
+  await waitFor('http://127.0.0.1:'+port+'/health');
+  const operative=await client(port);sockets.push(operative);
+  const synced=operative.next('profile');operative.send({type:'profile',profileToken});
+  const profile=await synced;
+  assert.equal(profile.inventory.scrap,150);
+  assert.deepEqual(profile.equipment,{armorPlating:false,rifleDamage:false});
+
+  const armor=operative.next('profile');operative.send({type:'craft',item:'armor-plating'});
+  const armored=await armor;
+  assert.equal(armored.inventory.scrap,100);
+  assert.equal(armored.equipment.armorPlating,true);
+  assert.deepEqual(armored.action,{type:'craft',item:'armor-plating'});
+  assert.match((await operative.next('notice')).message,/TITANIUM PLATING CRAFTED/);
+
+  const rifle=operative.next('profile');operative.send({type:'craft',item:'rifle-tuning'});
+  const tuned=await rifle;
+  assert.equal(tuned.inventory.scrap,0);
+  assert.equal(tuned.equipment.rifleDamage,true);
+  assert.match((await operative.next('notice')).message,/RIFLE TUNING INSTALLED/);
+
+  const duplicate=operative.next('error');operative.send({type:'craft',item:'rifle-tuning'});
+  assert.match((await duplicate).message,/already installed/);
+  const persisted=createProgressionStore(dataFile).attach(profileToken);
+  assert.deepEqual(persisted.inventory,{scrap:0});
+  assert.deepEqual(persisted.equipment,{armorPlating:true,rifleDamage:true});
+ }finally{
+  for(const socket of sockets)socket.close();
+  proc.kill();
+  fs.rmSync(dataFile,{force:true});fs.rmSync(dataFile+'.tmp',{force:true});
+ }
+});

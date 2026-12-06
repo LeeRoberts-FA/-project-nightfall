@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -65,7 +66,7 @@ def request(model, prompt, key=""):
     if key:
         headers["Authorization"] = "Bearer " + key
     req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers)
-    with urllib.request.urlopen(req, timeout=360) as r:
+    with urllib.request.urlopen(req, timeout=90 if key else 360) as r:
         result = json.load(r)
     raw = result["choices"][0]["message"]["content"] if key else result["response"]
     choice = json.loads(raw)
@@ -363,15 +364,27 @@ def wait_ack(run, rev, process, seconds=180):
 
 def work(run, key):
     # Same lock as the manual production batch. Never run competing local jobs.
+    cfg = json.loads((run/"config.json").read_text())
+    previous = Path(cfg["previous"]) if cfg.get("previous") else None
     with (BASE/"nightfall-autonomous.lock").open("a") as exclusive, (BASE/"nightfall-team.lock").open("a") as lock:
-        fcntl.flock(exclusive,fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.flock(exclusive,fcntl.LOCK_EX if previous else fcntl.LOCK_EX | fcntl.LOCK_NB)
         log("Waiting for previous production batch to release its lock")
         fcntl.flock(lock,fcntl.LOCK_EX)
         if (run/"STOP").exists():
             return
-        cfg = json.loads((run/"config.json").read_text())
         ref = cfg["ref"]
         base_ref = cfg["base"]
+        if previous:
+            previous_cfg = json.loads((previous/"config.json").read_text())
+            previous_ref = previous_cfg["ref"]
+            if not previous_ref.startswith("refs/heads/feature/nightfall-30-auto-"):
+                raise ValueError("Invalid previous preview ref")
+            try:
+                head(previous_ref)
+            except subprocess.CalledProcessError:
+                log("Previous run never published a branch; using base")
+            else:
+                base_ref = previous_ref
         parent = head(base_ref)
         for filename in ("LiveBlackwater.py","AuthorAssets.py","ArtPalette.json"):
             (run/filename).write_bytes(git("show",parent+":native/Tools/"+filename))
@@ -388,6 +401,22 @@ def work(run, key):
                 env=env,stdout=output,stderr=output,stdin=subprocess.DEVNULL,start_new_session=True)
         wait_ack(run,parent,process)
         log("Initial viewport accepted",parent)
+        if previous:
+            # Retire only the superseded generated viewport, never the user's other Blender windows.
+            for entry in Path("/proc").iterdir():
+                if not entry.name.isdigit():
+                    continue
+                try:
+                    if entry.stat().st_uid != os.getuid():
+                        continue
+                    argv = (entry/"cmdline").read_bytes().split(b"\0")
+                    args = [os.fsdecode(v) for v in argv if v]
+                    if (args and Path(args[0]).name=="blender" and "--gui" in args
+                            and args[args.index("--gui")+1:args.index("--gui")+2]==[str(previous)]):
+                        os.kill(int(entry.name),signal.SIGTERM)
+                        log("Retired previous generated viewport",entry.name)
+                except (OSError,ValueError):
+                    continue
         # Plan bounded non-overlapping slots before launching one local and one remote lane.
         original = read(parent,DETAIL)
         reserved = json.loads(json.dumps(original))
@@ -402,6 +431,8 @@ def work(run, key):
             reserved["placements"].extend(kit(*slot,{"door":"Paint","trim":"Hazard","light":"amber"}))
 
         def design(i,slot,role,model,remote):
+            if (run/"STOP").exists():
+                raise InterruptedError("Stop requested")
             x,side = slot
             prompt = (
                 "Design a decorative entrance for a fictional abandoned industrial warehouse in Nightfall. "
@@ -489,15 +520,27 @@ def main():
     p.add_argument("--base",default="feature/nightfall-30-live-preview")
     p.add_argument("--solid",action="store_true")
     p.add_argument("--local-only",action="store_true")
+    p.add_argument("--resume-latest",action="store_true",help="stop the preceding generated run and continue its branch")
     args = p.parse_args()
     os.umask(0o077)
     head(args.base)
-    key = "" if args.local_only else getpass.getpass("Groq API key (Enter for local-only): ").strip()
+    previous = None
+    if args.resume_latest:
+        candidates = [p for p in (BASE/"artifacts").glob("autonomous.*")
+                      if p.is_dir() and (p/"config.json").is_file()]
+        if candidates:
+            previous = max(candidates,key=lambda p:p.stat().st_mtime)
+    key = "" if args.local_only else (os.environ.get("GROQ_API_KEY","").strip() or
+        getpass.getpass("Groq API key (Enter for local-only): ").strip())
     if key and not key.startswith("gsk_"):
         raise ValueError("Invalid Groq key format")
     run = Path(tempfile.mkdtemp(prefix="autonomous.",dir=BASE/"artifacts"))
     ref = "refs/heads/feature/nightfall-30-auto-"+run.name.split(".")[-1]
-    put(run/"config.json",{"ref":ref,"base":args.base,"solid":args.solid})
+    put(run/"config.json",{"ref":ref,"base":args.base,"solid":args.solid,
+                            "previous":str(previous) if previous else None})
+    if previous:
+        (previous/"STOP").touch()
+        print("Resuming from previous run:",previous)
     with (run/"production.log").open("a") as output:
         child = subprocess.Popen(
             [sys.executable,"-u",str(Path(__file__).resolve()),"--worker",str(run)],

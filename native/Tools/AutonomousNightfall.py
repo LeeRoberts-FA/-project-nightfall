@@ -193,7 +193,7 @@ def gui(run):
             view = space.region_3d
             view.view_perspective = "PERSP"
             view.view_location = (x,side*52.32,2.4)
-            view.view_rotation = Euler((1.35,0,3.14 if side==1 else 0)).to_quaternion()
+            view.view_rotation = Euler((1.35,0,3.14 if side==-1 else 0)).to_quaternion()
             view.view_distance = 19
             area.tag_redraw()
     focus(-122,-1)
@@ -201,8 +201,6 @@ def gui(run):
         put(run/"viewport.json",{"status":status,"revision":revision,"error":error})
     acknowledge("ready",preview.commit)
     def tick():
-        if (run/"STOP").exists():
-            return None
         try:
             before = preview.commit
             target = head(cfg["ref"])
@@ -245,7 +243,8 @@ def wait_ack(run, rev, process, seconds=180):
 
 def work(run, key):
     # Same lock as the manual production batch. Never run competing local jobs.
-    with (BASE/"nightfall-team.lock").open("a") as lock:
+    with (BASE/"nightfall-autonomous.lock").open("a") as exclusive, (BASE/"nightfall-team.lock").open("a") as lock:
+        fcntl.flock(exclusive,fcntl.LOCK_EX | fcntl.LOCK_NB)
         log("Waiting for previous production batch to release its lock")
         fcntl.flock(lock,fcntl.LOCK_EX)
         if (run/"STOP").exists():
@@ -287,7 +286,7 @@ def work(run, key):
                 log("STOP: no unoccupied facade slots")
                 break
             x, side = slot
-            role, model = roles[i%2] if key and i%2==0 else ("ATLAS","qwen2.5-coder:3b")
+            role, model = roles[(i//2)%2] if key and i%2==0 else ("ATLAS","qwen2.5-coder:3b")
             remote = key if role!="ATLAS" else ""
             prompt = (
                 "Design the decorative entrance of a fictional abandoned industrial warehouse "

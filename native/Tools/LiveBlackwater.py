@@ -15,7 +15,7 @@ import bpy
 from mathutils import Euler, Quaternion, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from AuthorAssets import MATERIALS, fresh_scene, use_materials
+from AuthorAssets import MATERIALS, STYLE, fresh_scene, use_materials
 
 BASE = "647eda3bb5ea5170f6eed4455bbaa40c467b5ae5"
 DISTRICT = "native/Content/Data/Blackwater.json"
@@ -97,17 +97,30 @@ def validate(district, details):
 class ScenePreview:
     def __init__(self, args):
         self.args = args
-        self.scene = fresh_scene()
+        self.scene = bpy.context.scene if args.prepared else fresh_scene()
         self.scene.unit_settings.system = "METRIC"
         self.sources = {}
         self.cubes = {}
         self.layout = None
         self.commit = ""
         self.checked = ""
-        use_materials()
-        self.scene.world = bpy.data.worlds.new("Blackwater sky")
-        self.scene.world.color = (.12, .16, .23)
         self.verify_base()
+        if args.prepared:
+            self.commit = self.scene["nightfall_preview_revision"]
+            self.checked = self.commit
+            self.layout = self.scene.collection.children[self.scene["nightfall_preview_layout"]]
+            self.sources = {name: bpy.data.collections[f"Nightfall art · {name}"] for name in ASSETS}
+            MATERIALS.clear()
+            MATERIALS.update({name: bpy.data.materials[name] for name in STYLE})
+            self.cubes = {name: mesh for name in STYLE
+                          if (mesh := bpy.data.meshes.get(f"Nightfall cube · {name}")) is not None}
+            self.report_ready()
+        else:
+            use_materials()
+            self.scene.world = bpy.data.worlds.new("Blackwater sky")
+            self.scene.world.color = (.12, .16, .23)
+            for name in sorted(ASSETS):
+                self.asset(name)
 
     def verify_base(self):
         subprocess.run(
@@ -134,6 +147,7 @@ class ScenePreview:
                 min(v.z for v in points),
             ))
             source = bpy.data.collections.new(f"Nightfall art · {name}")
+            source.use_fake_user = True
             source.instance_offset = origin
             for obj in imported:
                 source.objects.link(obj)
@@ -267,7 +281,12 @@ class ScenePreview:
         if old:
             self.remove_layout(old)
         self.scene.name = f"Blackwater development · {revision[:10]}"
-        print(f"NIGHTFALL_PREVIEW_READY sha={revision} objects={len(stage.objects)} "
+        self.scene["nightfall_preview_revision"] = revision
+        self.scene["nightfall_preview_layout"] = stage.name
+        self.report_ready()
+
+    def report_ready(self):
+        print(f"NIGHTFALL_PREVIEW_READY sha={self.commit} objects={len(self.layout.objects)} "
               f"verified_asset_types={len(self.sources)}", flush=True)
 
     def refresh_timer(self):
@@ -360,9 +379,12 @@ def main():
     parser.add_argument("--ref", default="refs/heads/feature/nightfall-30-live-preview")
     parser.add_argument("--joystick", type=Path)
     parser.add_argument("--save", type=Path)
+    parser.add_argument("--prepared", action="store_true", help="reuse the opened preview blend")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     if not args.ref.startswith("refs/heads/feature/nightfall-30-"):
         parser.error("Use a reviewed Nightfall issue #30 development branch")
+    if not bpy.app.background and not args.prepared:
+        parser.error("Build the preview in background mode and open it with --prepared")
     preview = ScenePreview(args)
     preview.refresh()
     for _, space in viewports():

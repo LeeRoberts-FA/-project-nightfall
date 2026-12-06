@@ -762,6 +762,26 @@
         1.15,
         0.96
       ]
+    },
+    {
+      "kind": "model",
+      "asset": "Operative",
+      "location": [
+        33.9,
+        24.9,
+        0.34
+      ],
+      "yaw": 180
+    },
+    {
+      "kind": "model",
+      "asset": "Operative",
+      "location": [
+        106.65,
+        47.5,
+        0.2
+      ],
+      "yaw": -90
     }
   ]
 }

@@ -26,6 +26,11 @@
     { "location": [4080, 4380, 20], "type": "runner" },
     { "location": [6800, -1620, 20], "type": "stalker" },
     { "location": [9620, -1580, 20], "type": "warden" },
-    { "location": [8000, 4210, 20], "type": "runner" }
+    { "location": [8000, 4210, 20], "type": "runner" },
+    {"location": [-8150,1290,20],"type": "stalker"},
+    {"location": [-3020,-935,20],"type": "runner"},
+    {"location": [4650,-4820,20],"type": "stalker"},
+    {"location": [7390,-2710,20],"type": "runner"},
+    {"location": [11400,-530,20],"type": "stalker"}
   ]
 }

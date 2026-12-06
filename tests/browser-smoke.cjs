@@ -28,6 +28,9 @@ async function verifyRecon(page){
   await page.locator('[data-mission="recon"]').click();
   await page.locator('#solo').click();
   await page.locator('#reconObjective').waitFor({state:'visible'});
+  if(await page.locator('#damageVignette').evaluate(el=>el.classList.contains('hit')))throw Error('Recon spawn inherited damage feedback from the previous match');
+  const toast=page.locator('#toast');
+  if(await toast.isVisible()&&/connection lost/.test(await toast.textContent()))throw Error('Recon spawn inherited a disconnect notice from the previous match');
   for(const [width,height] of [[390,844],[844,390]]){
     await page.setViewportSize({width,height});
     const waypoint=await page.locator('#reconObjective').boundingBox();

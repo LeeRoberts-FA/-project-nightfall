@@ -28,9 +28,16 @@ function startGame(message){
   aim=-Math.PI/2;
   cameraYaw=0;
   lastFrame=0;
+  lastHp=0;
+  showUpgrades=false;
+  clearTimeout(toastTimer);
+  $('toast').classList.add('hidden');
+  $('damageVignette').classList.remove('hit');
+  $('upgradePanel').classList.add('hidden');
   if(scene3d){
     scene3d.cameraYaw=0;
     scene3d.cameraReady=false;
+    scene3d.resetActors();
     scene3d.setDistrict(district);
   }
   $('fieldLabel').classList.toggle('hidden',!!district);

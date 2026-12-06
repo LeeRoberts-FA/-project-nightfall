@@ -96,16 +96,25 @@ export class NightfallScene {
   setDistrict(district){
     this.district=district;
     this.eastWall.visible=!district;
-    for(const entity of this.entities.values()){
-      entity.positioned=false;
-      entity.prevX=undefined;
-    }
     if(district&&!this.recon){
       this.recon=buildReconScene(this,district);
       this.worldGroup.add(this.recon.world);
     }
     if(this.recon)this.recon.world.visible=!!district;
     this.lastSurvey=null;
+  }
+  removeActor(actor){
+    actor.obj.removeFromParent();
+    actor.mixer?.stopAllAction();
+    actor.model?.traverse(node=>{
+      if(node.isMesh)for(const material of Array.isArray(node.material)?node.material:[node.material])material?.dispose();
+    });
+    actor.shadow?.geometry.dispose();
+    actor.shadow?.material.dispose();
+  }
+  resetActors(){
+    for(const actor of this.entities.values())this.removeActor(actor);
+    this.entities.clear();
   }
   batchArchitecture(group){
     // Buildings contain hundreds of details but share materials; batch them to avoid mobile draw-call spikes.
@@ -192,7 +201,7 @@ export class NightfallScene {
       if(e.lastHp!==undefined&&a.hp<e.lastHp){e.hitUntil=this.tick+.13;this.lastHit=this.tick;}
       e.lastHp=a.hp;if(e.weapon&&e.hand){e.obj.updateMatrixWorld(true);e.hand.getWorldPosition(e.handPoint);e.weapon.position.copy(e.obj.worldToLocal(e.handPoint));e.weapon.rotation.x=a.reloading?-.25:0;e.weapon.position.z+=a.firing?Math.sin(this.tick*38)*.018:0;}
     }
-    for(const [key,e] of this.entities)if(!active.has(key)){e.deadAt??=this.tick;e.obj.rotation.z=mix(e.obj.rotation.z,-1.45,Math.min(1,delta*8));e.obj.position.y-=delta*.35;if(this.tick-e.deadAt>.55){this.scene.remove(e.obj);e.mixer?.stopAllAction();e.model?.traverse(n=>{if(n.isMesh)for(const m of Array.isArray(n.material)?n.material:[n.material])m?.dispose()});e.shadow?.geometry.dispose();e.shadow?.material.dispose();this.entities.delete(key)}}
+    for(const [key,e] of this.entities)if(!active.has(key)){e.deadAt??=this.tick;e.obj.rotation.z=mix(e.obj.rotation.z,-1.45,Math.min(1,delta*8));e.obj.position.y-=delta*.35;if(this.tick-e.deadAt>.55){this.removeActor(e);this.entities.delete(key)}}
     if(me){const [mx,,mz]=this.world(me.x,me.y),pos=this.tmpPos.set(mx,0,mz);const portrait=this.camera.aspect<.8;const sy=Math.sin(this.cameraYaw),cy=Math.cos(this.cameraYaw),distance=portrait?6.3:5.1;const target=this.tmpTarget.copy(pos).add(this.tmpOffset.set(-sy*2+.25*cy,1.15,-cy*2-.25*sy));const desired=this.tmpDesired.copy(pos).add(this.tmpFlash.set(sy*distance+.7*cy,portrait?3.7:3.1,cy*distance-.7*sy));if(!this.cameraReady){this.camera.position.copy(desired);this.cameraAt.copy(target);this.cameraReady=true}else{this.camera.position.lerp(desired,1-Math.exp(-delta*9));this.cameraAt.lerp(target,1-Math.exp(-delta*9))}this.camera.lookAt(this.cameraAt);this.sun.position.set(pos.x-20,35,pos.z+15);this.sun.target.position.copy(pos);this.sun.target.updateMatrixWorld();this.rain.position.x=this.district?Math.max(0,pos.x-30):0;
       const p=this.entities.get('p'+myId);this.flash.intensity=me.firing&&Math.sin(this.tick*45)>.3?4:0;if(p)this.flash.position.copy(p.obj.position).add(this.tmpFlash.set(Math.cos(aim)*.6,1.25,Math.sin(aim)*.6));
     }
@@ -202,5 +211,5 @@ export class NightfallScene {
   }
   debugActor(id){const e=this.entities.get('p'+id);if(!e?.model)return null;e.obj.updateMatrixWorld(true);e.model.traverse(n=>{if(n.isSkinnedMesh){n.skeleton.update();n.computeBoundingBox()}});const b=new THREE.Box3().setFromObject(e.obj);return {size:b.getSize(new THREE.Vector3()).toArray(),center:b.getCenter(new THREE.Vector3()).toArray(),feet:b.min.clone().project(this.camera).toArray(),head:b.max.clone().project(this.camera).toArray(),root:e.obj.position.toArray(),modelPosition:e.model.position.toArray(),source:e.assetSizing}}
   resize(){const w=this.canvas.clientWidth,h=this.canvas.clientHeight;if(w&&h&&(w!==this.width||h!==this.height)){this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.width=w;this.height=h}}
-  dispose(){for(const e of this.entities.values()){e.mixer?.stopAllAction();e.model?.traverse(n=>{if(n.isMesh)for(const m of Array.isArray(n.material)?n.material:[n.material])m?.dispose()});e.shadow?.geometry.dispose();e.shadow?.material.dispose()}this.entities.clear();for(const mesh of this.bulletPool||[])mesh.geometry?.dispose();this.bulletMaterial?.dispose();this.hostileMaterial?.dispose();this.rainGeo?.dispose();this.litGlassMaterial?.dispose();for(const material of this.materials.values())material.dispose();for(const material of Object.values(this.pbr||{})){material?.map?.dispose();material?.normalMap?.dispose();material?.roughnessMap?.dispose();material?.dispose()}this.fabric?.dispose();this.infectedFabric?.dispose();for(const g of Object.values(this.geo))g.dispose();const seen=new Set();for(const asset of new Set(Object.values(this.models))){asset?.scene?.traverse(n=>{if(!n.isMesh)return;if(n.geometry&&!seen.has(n.geometry)){seen.add(n.geometry);n.geometry.dispose()}for(const m of Array.isArray(n.material)?n.material:[n.material])if(m&&!seen.has(m)){seen.add(m);for(const val of Object.values(m))if(val?.isTexture&&!seen.has(val)){seen.add(val);val.dispose()}m.dispose()}})}this.renderer.dispose()}
+  dispose(){this.resetActors();for(const mesh of this.bulletPool||[])mesh.geometry?.dispose();this.bulletMaterial?.dispose();this.hostileMaterial?.dispose();this.rainGeo?.dispose();this.litGlassMaterial?.dispose();for(const material of this.materials.values())material.dispose();for(const material of Object.values(this.pbr||{})){material?.map?.dispose();material?.normalMap?.dispose();material?.roughnessMap?.dispose();material?.dispose()}this.fabric?.dispose();this.infectedFabric?.dispose();for(const g of Object.values(this.geo))g.dispose();const seen=new Set();for(const asset of new Set(Object.values(this.models))){asset?.scene?.traverse(n=>{if(!n.isMesh)return;if(n.geometry&&!seen.has(n.geometry)){seen.add(n.geometry);n.geometry.dispose()}for(const m of Array.isArray(n.material)?n.material:[n.material])if(m&&!seen.has(m)){seen.add(m);for(const val of Object.values(m))if(val?.isTexture&&!seen.has(val)){seen.add(val);val.dispose()}m.dispose()}})}this.renderer.dispose()}
 }

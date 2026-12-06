@@ -296,10 +296,42 @@ def export_characters(output, source):
     bpy.context.view_layer.update()
     export_fbx(output / "SK_Operative.fbx", [rig,body])
     for target, motion in CLIPS.items():
-        action = next(action for action in bpy.data.actions if action.name.startswith(motion+"_Bamen"))
-        data.action=action
-        if slots := getattr(action,"slots",()):
-            data.action_slot=slots[0]
+        def matches(name):
+            return name == motion or name.startswith(motion + "_Bamen")
+
+        candidates = {}
+        for track in data.nla_tracks:
+            for strip in track.strips:
+                imported = strip.action
+                if imported is None:
+                    continue
+                if any(matches(name) for name in
+                       (track.name, strip.name, imported.name)):
+                    slot = getattr(strip, "action_slot", None)
+                    key = (imported.name, getattr(slot, "identifier", ""))
+                    candidates[key] = (imported, slot)
+
+        if not candidates:
+            for imported in bpy.data.actions:
+                if matches(imported.name):
+                    slots = list(getattr(imported, "slots", ()))
+                    if len(slots) > 1:
+                        raise RuntimeError(
+                            f"Ambiguous animation slots: {imported.name}")
+                    candidates[(imported.name, "")] = (
+                        imported, slots[0] if slots else None)
+
+        if len(candidates) != 1:
+            raise RuntimeError(
+                f"Cannot uniquely resolve {motion}; "
+                f"candidates={list(candidates)}; "
+                f"actions={[a.name for a in bpy.data.actions]}")
+
+        action, slot = next(iter(candidates.values()))
+        print(f"ANIMATION MAPPED: {motion} -> {action.name}")
+        data.action = action
+        if slot is not None:
+            data.action_slot = slot
         scene.frame_start=math.floor(action.frame_range[0])
         scene.frame_end=math.ceil(action.frame_range[1])
         scene.frame_set(scene.frame_start)

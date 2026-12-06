@@ -77,7 +77,7 @@ test('Blackwater Recon lets a squad explore both districts and extract after any
  handle(guest,{type:'join',code:host.room,cls:'scout'});
  handle(host,{type:'start'});
  const room=rooms.get(host.room);
- let now=Date.now();
+ let now=Date.now(),returning;
  function travel(player,site,arrival=20){
   for(let frame=0;frame<320;frame++){
    const dx=site.x-player.x,dy=site.y-player.y,distance=Math.hypot(dx,dy);
@@ -116,10 +116,32 @@ test('Blackwater Recon lets a squad explore both districts and extract after any
   assert.equal(room.wave,0,'recon never advances a wave');
   travel(host,district.extraction,district.extraction.radius);
   assert.equal(room.phase,'won');
+  assert.deepEqual(host.missionProgress,{completedMissions:['recon'],safehouseUnlocked:true,safehouse:'blackwater-safehouse'});
+  assert.deepEqual(guest.missionProgress,host.missionProgress,'successful squad extraction saves each operative mission record');
+  returning=operative('recon-returning');
+  handle(returning,{type:'create',mode:'solo',mission:'raid',profileToken:host.profileToken});
+  assert.deepEqual(returning.missionProgress,host.missionProgress,'the safehouse unlock is loaded on a later deployment');
   handle(host,{type:'start'});
   assert.equal(room.phase,'playing');
   assert.equal(room.surveyed.size,0,'redeploy resets mission-local survey progress');
   assert.deepEqual({x:host.x,y:host.y},district.spawn);
- }finally{rooms.delete(room.code)}
+  assert.equal(room.mission,'recon','replay cannot swap the server-owned operation');
+ }finally{rooms.delete(room.code);if(returning?.room)rooms.delete(returning.room)}
+});
+test('a failed mission does not persist a clear or unlock the safehouse',()=>{
+ const player=operative('recon-failed');
+ handle(player,{type:'create',mode:'solo',mission:'recon',difficulty:'recruit'});
+ handle(player,{type:'start'});
+ const room=rooms.get(player.room);
+ room.lives=0;
+ player.hp=0;
+ tick(.065,Date.now()+100);
+ assert.equal(room.phase,'lost');
+ assert.deepEqual(player.missionProgress,{completedMissions:[],safehouseUnlocked:false,safehouse:null});
+ const returning=operative('recon-failed-returning');
+ handle(returning,{type:'create',mode:'solo',mission:'raid',profileToken:player.profileToken});
+ assert.deepEqual(returning.missionProgress,player.missionProgress);
+ rooms.delete(room.code);
+ rooms.delete(returning.room);
 });
 test.after(()=>{server.close();fs.rmSync(progressionFile,{force:true});fs.rmSync(progressionFile+'.tmp',{force:true})});

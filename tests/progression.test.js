@@ -9,6 +9,7 @@ const { createProgressionStore, scrapDrop, awardLoot, RIFLE_TUNING_COST } = requ
 const profileFile = path.join(__dirname, `.progression-test-${process.pid}.json`);
 const craftProfileFile = path.join(__dirname, `.craft-test-${process.pid}.json`);
 const rifleProfileFile = path.join(__dirname, `.rifle-test-${process.pid}.json`);
+const missionProfileFile = path.join(__dirname, `.mission-test-${process.pid}.json`);
 
 test('enemy salvage is server-valued and inventory survives a store restart', () => {
   try {
@@ -80,5 +81,37 @@ test('crafting persistent titanium plating spends salvage once and survives a re
   } finally {
     fs.rmSync(craftProfileFile, { force: true });
     fs.rmSync(craftProfileFile + '.tmp', { force: true });
+  }
+});
+
+test('mission clears persist idempotently and recon extraction unlocks the safehouse', () => {
+  try {
+    const first = createProgressionStore(missionProfileFile);
+    const { token, missionProgress } = first.attach();
+    assert.deepEqual(missionProgress, {
+      completedMissions: [],
+      safehouseUnlocked: false,
+      safehouse: null,
+    });
+
+    assert.deepEqual(first.completeMission(token, 'raid'), {
+      completedMissions: ['raid'],
+      safehouseUnlocked: false,
+      safehouse: null,
+    });
+    const extracted = first.completeMission(token, 'recon');
+    assert.deepEqual(extracted, {
+      completedMissions: ['raid', 'recon'],
+      safehouseUnlocked: true,
+      safehouse: 'blackwater-safehouse',
+    });
+    assert.deepEqual(first.completeMission(token, 'recon'), extracted);
+
+    const restarted = createProgressionStore(missionProfileFile);
+    assert.deepEqual(restarted.attach(token).missionProgress, extracted);
+    assert.throws(() => restarted.completeMission(token, 'not-a-mission'), /Unknown mission/);
+  } finally {
+    fs.rmSync(missionProfileFile, { force: true });
+    fs.rmSync(missionProfileFile + '.tmp', { force: true });
   }
 });

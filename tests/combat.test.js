@@ -15,4 +15,56 @@ test('both Recruit solo operations are winnable through actual combat and award 
   assert.equal(r.phase,'won',mission+' did not reach victory; wave '+r.wave+' hp '+p.hp);assert.equal(maxWave,mission==='raid'?4:6);assert.ok(p.kills>10);assert.ok(p.level>1);assert.ok(reloads>0);rooms.delete(r.code);
  }
 });
+test('Blackwater Recon lets a squad explore both districts and extract after any survey order',()=>{
+ const {district}=require('../server/recon');
+ const host=operative('recon-host'),guest=operative('recon-guest');
+ handle(host,{type:'create',mission:'recon',difficulty:'recruit',cls:'scout'});
+ handle(guest,{type:'join',code:host.room,cls:'scout'});
+ handle(host,{type:'start'});
+ const room=rooms.get(host.room);
+ let now=Date.now();
+ function travel(player,site,arrival=20){
+  for(let frame=0;frame<320;frame++){
+   const dx=site.x-player.x,dy=site.y-player.y,distance=Math.hypot(dx,dy);
+   if(distance<=arrival){handle(player,{type:'input'});return}
+   handle(player,{type:'input',mx:dx/distance,my:dy/distance,angle:Math.atan2(dy,dx)});
+   tick(.065,now+=65);
+  }
+  assert.fail('Could not reach '+site.name);
+ }
+ try{
+  assert.equal(district.schemaVersion,1);
+  assert.equal(room.wave,0);
+  assert.equal(room.enemies.length,3);
+  assert.deepEqual({x:host.x,y:host.y},district.spawn);
+  handle(host,{type:'input',angle:0,ability:true});
+  handle(host,{type:'input',angle:0});
+  tick(.065,now+=65);
+  assert.equal(host.x,district.spawn.x+180,'a neutral input cannot swallow a class-ability press');
+  travel(host,{x:district.extraction.x,y:600,name:'yard access road'});
+  travel(host,district.extraction);
+  assert.ok(host.x>district.districts[1].fromX,'host crossed the arena boundary on foot');
+  assert.equal(room.phase,'playing','evacuation is locked while there are unsurveyed sites');
+  assert.equal(room.surveyed.size,0);
+
+  const [triage,pump,relay]=district.sites;
+  travel(host,relay);
+  assert.deepEqual([...room.surveyed],[relay.id]);
+  for(let n=0;n<6;n++)tick(.065,now+=65);
+  assert.equal(host.xp,60,'holding position cannot award a survey twice');
+  assert.equal(guest.xp,60,'survey experience is shared with the squad');
+  travel(guest,triage);
+  travel(host,pump);
+  assert.deepEqual([...room.surveyed],[relay.id,triage.id,pump.id]);
+  assert.equal(host.level,2);
+  assert.equal(guest.level,2);
+  assert.equal(room.wave,0,'recon never advances a wave');
+  travel(host,district.extraction,district.extraction.radius);
+  assert.equal(room.phase,'won');
+  handle(host,{type:'start'});
+  assert.equal(room.phase,'playing');
+  assert.equal(room.surveyed.size,0,'redeploy resets mission-local survey progress');
+  assert.deepEqual({x:host.x,y:host.y},district.spawn);
+ }finally{rooms.delete(room.code)}
+});
 test.after(()=>server.close());

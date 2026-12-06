@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "blackwater-recon",
+  "metersPerUnit": 0.035,
+  "size": { "width": 3600, "height": 1200 },
+  "spawn": { "x": 350, "y": 600 },
+  "districts": [
+    { "id": "quarantine-street", "name": "Quarantine Street", "fromX": 0 },
+    { "id": "east-industrial-yard", "name": "East Industrial Yard", "fromX": 2000 }
+  ],
+  "sites": [
+    { "id": "triage", "name": "Triage Checkpoint", "x": 950, "y": 355, "radius": 86 },
+    { "id": "pump", "name": "Flood Pump Station", "x": 2380, "y": 820, "radius": 86 },
+    { "id": "relay", "name": "Rail Signal Tower", "x": 3080, "y": 350, "radius": 86 }
+  ],
+  "extraction": { "id": "evac", "name": "Evacuation Pad", "x": 3385, "y": 870, "radius": 106 },
+  "patrols": [
+    [
+      { "kind": "shambler", "x": 1140, "y": 310 },
+      { "kind": "shambler", "x": 1140, "y": 415 },
+      { "kind": "runner", "x": 1270, "y": 380 }
+    ],
+    [
+      { "kind": "shambler", "x": 2530, "y": 780 },
+      { "kind": "runner", "x": 2570, "y": 900 },
+      { "kind": "bloater", "x": 2620, "y": 795 }
+    ],
+    [
+      { "kind": "runner", "x": 3225, "y": 305 },
+      { "kind": "shambler", "x": 3290, "y": 475 },
+      { "kind": "spitter", "x": 3380, "y": 280 }
+    ]
+  ]
+}

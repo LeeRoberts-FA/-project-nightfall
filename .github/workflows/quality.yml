@@ -23,10 +23,13 @@ jobs:
       - name: Verify JavaScript syntax
         run: |
           node --check server.js
+          node --check server/recon.js
           node --check public/game.js
+          node --check public/gamepad.mjs
           if [ -f scripts/open-weights-agent.cjs ]; then node --check scripts/open-weights-agent.cjs; fi
           if [ -f scripts/huggingface-asset-scout.cjs ]; then node --check scripts/huggingface-asset-scout.cjs; fi
           node --input-type=module --check < public/scene3d.js
+          node --input-type=module --check < public/recon-scene.js
           for file in tests/*.test.js; do node --check "$file"; done
       - name: Game and network integration tests
         run: npm test
@@ -63,7 +66,7 @@ jobs:
         run: |
           files="$(git diff --name-only HEAD^ HEAD || true)"
           printf '%s\n' "$files"
-          if printf '%s\n' "$files" | grep -Eq '^(server\.js|render\.yaml|package\.json|package-lock\.json|public/|scripts/install-assets\.cjs)'; then
+          if printf '%s\n' "$files" | grep -Eq '^(server\.js|server/|render\.yaml|package\.json|package-lock\.json|public/|scripts/install-assets\.cjs)'; then
             echo "release_required=true" >> "$GITHUB_OUTPUT"
             echo "Production release check required for game changes."
           else

@@ -49,6 +49,47 @@ test('secure player session resumes after WebSocket drop without losing squad ho
 });
 
 
+test('recon survey progress reaches both WebSocket clients and survives a reconnect',async()=>{
+ const port=27300+Math.floor(Math.random()*400),proc=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:String(port)}}),sockets=[];
+ try{
+  await waitFor('http://127.0.0.1:'+port+'/health');
+  const host=await client(port),guest=await client(port);
+  sockets.push(host,guest);
+  host.send({type:'create',mission:'recon',difficulty:'recruit',cls:'scout'});
+  const identity=await host.next('welcome');
+  guest.send({type:'join',code:identity.code});
+  await guest.next('welcome');
+  host.send({type:'start'});
+  const {district}=await host.next('started');
+  const guestStart=await guest.next('started');
+  assert.deepEqual(guestStart.district,district);
+  assert.deepEqual(guestStart.room.surveyed,[]);
+  const first=district.sites[0];
+  const dx=first.x-district.spawn.x,dy=first.y-district.spawn.y,length=Math.hypot(dx,dy);
+  host.send({type:'input',mx:dx/length,my:dy/length,angle:Math.atan2(dy,dx)});
+  async function observedSurvey(socket){
+   for(let n=0;n<64;n++){
+    const {state}=await socket.next('snapshot');
+    if(state.surveyed.includes(first.id))return state;
+   }
+   assert.fail('Survey progress did not arrive');
+  }
+  const [a,b]=await Promise.all([observedSurvey(host),observedSurvey(guest)]);
+  assert.deepEqual(a.surveyed,b.surveyed);
+  host.close();
+  const restored=await client(port);sockets.push(restored);
+  restored.send({type:'resume',code:identity.code,token:identity.resumeToken});
+  assert.equal((await restored.next('welcome')).you,identity.you);
+  const resumed=await restored.next('started');
+  assert.equal(resumed.resumed,true);
+  assert.deepEqual(resumed.district,district);
+  assert.deepEqual(resumed.room.surveyed,[first.id]);
+  const player=resumed.room.players.find(p=>p.id===identity.you);
+  assert.equal(player.xp,60);
+  assert.ok(player.x>district.spawn.x+400);
+ }finally{for(const socket of sockets)socket.close();proc.kill()}
+});
+
 test('HTTP security baseline applies across successful and error responses', async()=>{
  const port=28000+Math.floor(Math.random()*1000),proc=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:String(port)}});
  const base='http://127.0.0.1:'+port;

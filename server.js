@@ -79,6 +79,34 @@ function finish(r,won){
   broadcast(r,{type:'finished',won,room:summary(r)});
 }
 function reward(p,amount){p.xp+=amount;while(p.xp>=p.level*90){p.xp-=p.level*90;p.level++;p.points++;send(p,{type:'notice',message:'LEVEL '+p.level+' — UPGRADE AVAILABLE'})}}
+function sendProfile(p,profile,action){
+ p.profileToken=profile.token;p.inventory=profile.inventory;p.equipment=profile.equipment;p.missionProgress=profile.missionProgress;
+ send(p,{type:'profile',profileToken:p.profileToken,inventory:p.inventory,equipment:p.equipment,missionProgress:p.missionProgress,action});
+}
+function craft(p,item){
+ if(typeof p.profileToken!=='string')return err(p,'Sync your operative profile before crafting');
+ let result;
+ try{
+  if(item==='rifle-tuning')result=progression.craftRifleTuning(p.profileToken);
+  else if(item==='armor-plating')result=progression.craftArmorPlating(p.profileToken);
+  else return err(p,'Unknown equipment blueprint');
+ }catch(error){
+  console.error('Could not persist crafted equipment:',error.message);
+  return err(p,'EQUIPMENT STORAGE UNAVAILABLE — CRAFT NOT SAVED');
+ }
+ if(!result.success){
+  const message=result.reason==='already-crafted'
+   ?(item==='rifle-tuning'?'Rifle tuning is already installed':'Titanium plating is already installed')
+   :(item==='rifle-tuning'?'100 salvage required for rifle tuning':'50 salvage required to craft titanium plating');
+  return err(p,message);
+ }
+ p.inventory=result.inventory;p.equipment=result.equipment;
+ if(item==='armor-plating'&&Number.isFinite(p.maxHp)){
+  p.maxHp+=25;if(p.alive)p.hp=Math.min(p.maxHp,p.hp+25);
+ }
+ sendProfile(p,{token:p.profileToken,...result,missionProgress:p.missionProgress},{type:'craft',item});
+ send(p,{type:'notice',message:item==='rifle-tuning'?'RIFLE TUNING INSTALLED — +15% WEAPON DAMAGE':'TITANIUM PLATING CRAFTED — +25 MAX HP'});
+}
 function completeOutbreakWave(r){
   if(r.mission!=='outbreak'||r.completedWave===r.wave)return;
   r.completedWave=r.wave;
@@ -97,31 +125,21 @@ function completeOutbreakWave(r){
 }
 function shoot(r,p,a,enemy=false){const damage=enemy?12*DIFFICULTIES[r.difficulty].enemyDamage:classes[p.cls].damage*(1+.22*p.upgrades.damage)*(p.equipment?.rifleDamage?1.15:1);r.bullets.push({x:p.x,y:p.y,vx:Math.cos(a)*(enemy?350:800),vy:Math.sin(a)*(enemy?350:800),damage,ttl:enemy?2.2:1.8,enemy,id:p.id})}
 function handle(p,m){if(!m||typeof m!=='object')return;
-if(m.type==='resume'){const code=String(m.code||'').toUpperCase().replace(/[^A-F0-9]/g,'');const r=rooms.get(code),token=String(m.token||'');if(!r||!token||token.length!==48)return err(p,'Session expired — create or join a squad again');const prior=[...r.players.values()].find(x=>x.resumeToken===token&&(!x.disconnectedAt||Date.now()-x.disconnectedAt<90000));if(!prior)return err(p,'Session expired — create or join a squad again');const sock=p.socket,buffer=p.buffer,oldId=p.id;prior.closed=true;prior.room=null;try{prior.socket.destroy()}catch{}players.delete(oldId);players.delete(prior.id);Object.assign(p,prior,{socket:sock,buffer,room:r.code,closed:false,disconnectedAt:0,mx:0,my:0,firing:false,useAbility:false});r.players.set(p.id,p);players.set(p.id,p);send(p,{type:'welcome',you:p.id,code:r.code,resumeToken:p.resumeToken,profileToken:p.profileToken,missionProgress:p.missionProgress,resumed:true});broadcast(r,{type:'room',room:summary(r)});if(r.phase==='playing')send(p,startedMessage(r,true));else if(r.phase==='won'||r.phase==='lost')send(p,{type:'finished',won:r.phase==='won',room:summary(r)});return}
+if(m.type==='resume'){const code=String(m.code||'').toUpperCase().replace(/[^A-F0-9]/g,'');const r=rooms.get(code),token=String(m.token||'');if(!r||!token||token.length!==48)return err(p,'Session expired — create or join a squad again');const prior=[...r.players.values()].find(x=>x.resumeToken===token&&(!x.disconnectedAt||Date.now()-x.disconnectedAt<90000));if(!prior)return err(p,'Session expired — create or join a squad again');const sock=p.socket,buffer=p.buffer,oldId=p.id;prior.closed=true;prior.room=null;try{prior.socket.destroy()}catch{}players.delete(oldId);players.delete(prior.id);Object.assign(p,prior,{socket:sock,buffer,room:r.code,closed:false,disconnectedAt:0,mx:0,my:0,firing:false,useAbility:false});r.players.set(p.id,p);players.set(p.id,p);send(p,{type:'welcome',you:p.id,code:r.code,resumeToken:p.resumeToken,profileToken:p.profileToken,inventory:p.inventory,equipment:p.equipment,missionProgress:p.missionProgress,resumed:true});broadcast(r,{type:'room',room:summary(r)});if(r.phase==='playing')send(p,startedMessage(r,true));else if(r.phase==='won'||r.phase==='lost')send(p,{type:'finished',won:r.phase==='won',room:summary(r)});return}
 
-if(m.type==='create'||m.type==='join'){if(p.room)return err(p,'Already in a squad');let r;if(m.type==='create'){let code;do{code=crypto.randomBytes(4).toString('hex').slice(0,6).toUpperCase()}while(rooms.has(code));r={code,host:p.id,phase:'lobby',mode:m.mode==='solo'?'solo':'coop',mission:missions.has(m.mission)?m.mission:'raid',difficulty:typeof m.difficulty==='string'&&Object.hasOwn(DIFFICULTIES,m.difficulty)?m.difficulty:'veteran',players:new Map(),wave:0,lives:4,enemies:[],bullets:[],next:0};rooms.set(code,r)}else{r=rooms.get(String(m.code||'').toUpperCase().replace(/[^A-F0-9]/g,''));if(!r)return err(p,'Squad code not found');if(r.mode==='solo')return err(p,'Solo training missions do not accept squadmates. Create a co-op squad instead.');if(r.phase!=='lobby')return err(p,'Raid already started');if(r.players.size>=4)return err(p,'Squad full: 4 players maximum')}const profile=progression.attach(m.profileToken);p.profileToken=profile.token;p.inventory=profile.inventory;p.equipment=profile.equipment;p.missionProgress=profile.missionProgress;p.room=r.code;p.resumeToken=crypto.randomBytes(24).toString('hex');p.name=String(m.name||'OPERATIVE').replace(/[<>]/g,'').trim().slice(0,18)||'OPERATIVE';p.cls=classes[m.cls]?m.cls:'assault';p.maxHp=classes[p.cls].hp+(p.equipment.armorPlating?25:0);p.hp=p.maxHp;p.x=350;p.y=600;p.alive=true;r.players.set(p.id,p);send(p,{type:'welcome',you:p.id,code:r.code,resumeToken:p.resumeToken,profileToken:p.profileToken,missionProgress:p.missionProgress});broadcast(r,{type:'room',room:summary(r)});return}
+if(m.type==='profile'){
+ const profile=progression.attach(m.profileToken);
+ sendProfile(p,profile);
+ return;
+}
+if(m.type==='craft')return craft(p,m.item);
+if(m.type==='create'||m.type==='join'){if(p.room)return err(p,'Already in a squad');let r;if(m.type==='create'){let code;do{code=crypto.randomBytes(4).toString('hex').slice(0,6).toUpperCase()}while(rooms.has(code));r={code,host:p.id,phase:'lobby',mode:m.mode==='solo'?'solo':'coop',mission:missions.has(m.mission)?m.mission:'raid',difficulty:typeof m.difficulty==='string'&&Object.hasOwn(DIFFICULTIES,m.difficulty)?m.difficulty:'veteran',players:new Map(),wave:0,lives:4,enemies:[],bullets:[],next:0};rooms.set(code,r)}else{r=rooms.get(String(m.code||'').toUpperCase().replace(/[^A-F0-9]/g,''));if(!r)return err(p,'Squad code not found');if(r.mode==='solo')return err(p,'Solo training missions do not accept squadmates. Create a co-op squad instead.');if(r.phase!=='lobby')return err(p,'Raid already started');if(r.players.size>=4)return err(p,'Squad full: 4 players maximum')}const profile=progression.attach(m.profileToken);p.profileToken=profile.token;p.inventory=profile.inventory;p.equipment=profile.equipment;p.missionProgress=profile.missionProgress;p.room=r.code;p.resumeToken=crypto.randomBytes(24).toString('hex');p.name=String(m.name||'OPERATIVE').replace(/[<>]/g,'').trim().slice(0,18)||'OPERATIVE';p.cls=classes[m.cls]?m.cls:'assault';p.maxHp=classes[p.cls].hp+(p.equipment.armorPlating?25:0);p.hp=p.maxHp;p.x=350;p.y=600;p.alive=true;r.players.set(p.id,p);send(p,{type:'welcome',you:p.id,code:r.code,resumeToken:p.resumeToken,profileToken:p.profileToken,inventory:p.inventory,equipment:p.equipment,missionProgress:p.missionProgress});broadcast(r,{type:'room',room:summary(r)});return}
 const r=rooms.get(p.room);if(!r||!r.players.has(p.id))return;
 if(m.type==='leave')return remove(p);
 if(m.type==='start'){if(r.host!==p.id)return err(p,'Only leader can deploy');if(r.players.size<(r.mode==='solo'?1:2))return err(p,'Two operatives required for co-op raids. Use SOLO TRAINING to play alone.');if(!['lobby','won','lost'].includes(r.phase))return;return start(r)}
 if(r.phase!=='playing')return;
 if(m.type==='input'){p.mx=clamp(Number(m.mx)||0,-1,1);p.my=clamp(Number(m.my)||0,-1,1);p.angle=Number.isFinite(m.angle)?clamp(m.angle,-50,50):0;p.firing=m.firing===true;if(m.ability===true&&p.alive)p.useAbility=true;if(m.reload===true&&p.ammo<30&&!p.reloadAt)p.reloadAt=Date.now()+1700}
 if(m.type==='upgrade'){const k=m.key;if(!['damage','armor','mobility'].includes(k)||p.points<1||p.upgrades[k]>=5)return;p.points--;p.upgrades[k]++;if(k==='armor'){p.maxHp+=25;p.hp=Math.min(p.maxHp,p.hp+25)}send(p,{type:'notice',message:k.toUpperCase()+' UPGRADED'})}
-if(m.type==='craft'){
- if(m.item==='rifle-tuning'){
-  let result;
-  try{result=progression.craftRifleTuning(p.profileToken)}catch(error){console.error('Could not persist rifle tuning:',error.message);return err(p,'EQUIPMENT STORAGE UNAVAILABLE — CRAFT NOT SAVED')}
-  if(!result.success)return err(p,result.reason==='already-crafted'?'Rifle tuning is already installed':'100 salvage required for rifle tuning');
-  p.inventory=result.inventory;p.equipment=result.equipment;
-  send(p,{type:'notice',message:'RIFLE TUNING INSTALLED — +15% WEAPON DAMAGE'});
-  return;
- }
- if(m.item!=='armor-plating')return err(p,'Unknown equipment blueprint');
- let result;
- try{result=progression.craftArmorPlating(p.profileToken)}catch(error){console.error('Could not persist crafted equipment:',error.message);return err(p,'EQUIPMENT STORAGE UNAVAILABLE — CRAFT NOT SAVED')}
- if(!result.success)return err(p,result.reason==='already-crafted'?'Titanium plating is already installed':'50 salvage required to craft titanium plating');
- p.inventory=result.inventory;p.equipment=result.equipment;p.maxHp+=25;if(p.alive)p.hp=Math.min(p.maxHp,p.hp+25);
- send(p,{type:'notice',message:'TITANIUM PLATING CRAFTED — +25 MAX HP'});
-}
 }
 function tick(dt,now){for(const r of rooms.values()){for(const p of [...r.players.values()])if(p.closed&&p.disconnectedAt&&now-p.disconnectedAt>=90000){remove(p);players.delete(p.id)}if(r.phase!=='playing'||!r.players.size||![...r.players.values()].some(p=>!p.closed))continue;
 const recon=r.mission==='recon',size=recon?district.size:arenaSize;

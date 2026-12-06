@@ -211,7 +211,10 @@ def print_snapshot(
                 print("    Worker stderr stays in its originating SSH terminal")
     if not linked:
         print("  No running Ollama client is linked to a Nightfall proposal file")
-    print("  Coordinator assignment is unavailable in this HP-only view")
+    print("  Core worker assignments are shown only when an explicit receipt exists")
+    request = VERIFICATION / "nightfall-30-controller-review.txt"
+    if request.is_file() and not request.is_symlink():
+        print_file(request)
 
     print("Worker outputs (latest scoped excerpts)")
     outputs = latest_files(ARTIFACTS, {".md", ".txt"}, 3)
@@ -220,8 +223,12 @@ def print_snapshot(
     for path in outputs:
         print_file(path)
 
-    print("Regression evidence (latest scoped receipts)")
-    receipts = latest_files(VERIFICATION, {".txt", ".log"}, 3)
+    print("Regression and integration evidence")
+    primary = VERIFICATION / "nightfall-30-validation.log"
+    if primary.is_file() and not primary.is_symlink():
+        print_file(primary)
+    receipts = [path for path in latest_files(VERIFICATION, {".txt", ".log"}, 4)
+                if path != primary][:3]
     if not receipts:
         print("  No readable regression receipts")
     for path in receipts:

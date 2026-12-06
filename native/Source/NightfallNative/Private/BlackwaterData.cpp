@@ -181,9 +181,14 @@ bool FBlackwaterData::Load(FBlackwaterData& Result)
     const TArray<TSharedPtr<FJsonValue>>* ChunkValues = nullptr;
     const TArray<TSharedPtr<FJsonValue>>* PersistentOwners = nullptr;
     double ChunkSchema = 0;
+    double PreloadDistance = 0;
     FString ChunkDistrictId;
     FString ChunkUnits;
     FString StreamingStatus;
+    const TSharedPtr<FJsonObject>* Activation = nullptr;
+    const TSharedPtr<FJsonObject>* PackageRules = nullptr;
+    FString BasePackageRoot;
+    FString DLCPackageRoot;
     if (!FFileHelper::LoadFileToString(ChunkSource, *ChunkFilename)
         || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(ChunkSource), ChunkManifest)
         || !ChunkManifest.IsValid()
@@ -192,6 +197,15 @@ bool FBlackwaterData::Load(FBlackwaterData& Result)
         || !ChunkManifest->TryGetStringField(TEXT("units"), ChunkUnits) || ChunkUnits != TEXT("cm")
         || !ChunkManifest->TryGetStringField(TEXT("streamingStatus"), StreamingStatus)
         || StreamingStatus != TEXT("manifest-only")
+        || !ChunkManifest->TryGetObjectField(TEXT("activation"), Activation)
+        || !(*Activation)->TryGetNumberField(TEXT("preloadDistance"), PreloadDistance)
+        || !FMath::IsFinite(PreloadDistance) || PreloadDistance <= 0
+        || PreloadDistance > Data.Bounds.X * .5
+        || !ChunkManifest->TryGetObjectField(TEXT("packageRules"), PackageRules)
+        || !(*PackageRules)->TryGetStringField(TEXT("baseRoot"), BasePackageRoot)
+        || BasePackageRoot != TEXT("/Game/Nightfall/Maps/Chunks/")
+        || !(*PackageRules)->TryGetStringField(TEXT("dlcRoot"), DLCPackageRoot)
+        || DLCPackageRoot != TEXT("/Game/Nightfall/DLC/Blackwater/Maps/Chunks/")
         || !ChunkManifest->TryGetArrayField(TEXT("persistentOwners"), PersistentOwners)
         || PersistentOwners->IsEmpty()
         || !ChunkManifest->TryGetArrayField(TEXT("chunks"), ChunkValues)
@@ -200,6 +214,9 @@ bool FBlackwaterData::Load(FBlackwaterData& Result)
         UE_LOG(LogTemp, Error, TEXT("Blackwater chunk manifest schema or required fields are invalid"));
         return false;
     }
+    Data.ChunkPreloadDistance = PreloadDistance;
+    Data.BaseChunkPackageRoot = BasePackageRoot;
+    Data.DLCChunkPackageRoot = DLCPackageRoot;
     TSet<FString> PersistentOwnerIds;
     for (const TSharedPtr<FJsonValue>& Value : *PersistentOwners)
     {
@@ -235,10 +252,12 @@ bool FBlackwaterData::Load(FBlackwaterData& Result)
             || Chunk.EndsAt != (Index + 1 < Data.Districts.Num()
                 ? Data.Districts[Index + 1].StartsAt : HalfX)
             || !(*Entry)->TryGetStringField(TEXT("levelPackage"), Chunk.LevelPackage)
-            || !Chunk.LevelPackage.StartsWith(TEXT("/Game/Nightfall/Maps/Chunks/"))
-            || Chunk.LevelPackage.Contains(TEXT(".."))
-            || LevelPackages.Contains(Chunk.LevelPackage)
             || !(*Entry)->TryGetBoolField(TEXT("optionalDLC"), Chunk.bOptionalDLC)
+            || !Chunk.LevelPackage.StartsWith(Chunk.bOptionalDLC ? *Data.DLCChunkPackageRoot : *Data.BaseChunkPackageRoot)
+            || Chunk.LevelPackage.Len() <= (Chunk.bOptionalDLC
+                ? Data.DLCChunkPackageRoot.Len() : Data.BaseChunkPackageRoot.Len())
+            || Chunk.LevelPackage.Contains(TEXT("..")) || Chunk.LevelPackage.Contains(TEXT("\\"))
+            || LevelPackages.Contains(Chunk.LevelPackage)
             || !ReadStringArray(**Entry, TEXT("siteIds"), Chunk.SiteIds)
             || !ReadStringArray(**Entry, TEXT("cacheIds"), Chunk.CacheIds)
             || !ReadStringArray(**Entry, TEXT("extractionIds"), Chunk.ExtractionIds)
@@ -315,6 +334,49 @@ const FBlackwaterChunk* FBlackwaterData::ChunkAt(double X) const
         }
     }
     return nullptr;
+}
+
+TArray<const FBlackwaterChunk*> FBlackwaterData::ChunksToActivate(double X, bool bOptionalDLCInstalled) const
+{
+    TArray<const FBlackwaterChunk*> Candidates;
+    const FBlackwaterChunk* Current = ChunkAt(X);
+    if (!Current)
+    {
+        return Candidates;
+    }
+
+    int32 CurrentIndex = INDEX_NONE;
+    for (int32 Index = 0; Index < Chunks.Num(); ++Index)
+    {
+        if (&Chunks[Index] == Current)
+        {
+            CurrentIndex = Index;
+            break;
+        }
+    }
+    if (CurrentIndex == INDEX_NONE)
+    {
+        return Candidates;
+    }
+    const auto CanActivate = [bOptionalDLCInstalled](const FBlackwaterChunk& Chunk)
+    {
+        return bOptionalDLCInstalled || !Chunk.bOptionalDLC;
+    };
+    if (CurrentIndex > 0 && X - Current->StartsAt < ChunkPreloadDistance
+        && CanActivate(Chunks[CurrentIndex - 1]))
+    {
+        Candidates.Add(&Chunks[CurrentIndex - 1]);
+    }
+    if (CanActivate(*Current))
+    {
+        Candidates.Add(Current);
+    }
+    if (CurrentIndex + 1 < Chunks.Num() && Current->EndsAt - X <= ChunkPreloadDistance
+        && CanActivate(Chunks[CurrentIndex + 1]))
+    {
+        Candidates.Add(&Chunks[CurrentIndex + 1]);
+    }
+    return Candidates;
 }
 
 FString FBlackwaterData::DistrictAt(double X) const

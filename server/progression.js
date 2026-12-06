@@ -6,6 +6,7 @@ const path = require('node:path');
 
 const PROFILE_TOKEN = /^[a-f0-9]{64}$/;
 const MAX_SCRAP = 2_147_483_647;
+const ARMOR_PLATING_COST = 50;
 
 function createProgressionStore(filePath) {
   let profiles = {};
@@ -14,7 +15,10 @@ function createProgressionStore(filePath) {
     if (saved?.version === 1 && saved.profiles && typeof saved.profiles === 'object') {
       profiles = Object.fromEntries(Object.entries(saved.profiles)
         .filter(([id, profile]) => /^[a-f0-9]{64}$/.test(id) && profile && Number.isSafeInteger(profile.scrap))
-        .map(([id, profile]) => [id, { scrap: Math.max(0, Math.min(MAX_SCRAP, profile.scrap)) }]));
+        .map(([id, profile]) => [id, {
+          scrap: Math.max(0, Math.min(MAX_SCRAP, profile.scrap)),
+          armorPlating: profile.armorPlating === true,
+        }]));
     }
   } catch (error) {
     if (error.code !== 'ENOENT') console.warn('Could not load progression profiles:', error.message);
@@ -26,7 +30,7 @@ function createProgressionStore(filePath) {
 
   function ensureProfile(token) {
     const id = profileId(token);
-    if (!profiles[id]) profiles[id] = { scrap: 0 };
+    if (!profiles[id]) profiles[id] = { scrap: 0, armorPlating: false };
     return profiles[id];
   }
 
@@ -48,7 +52,11 @@ function createProgressionStore(filePath) {
         ? candidate
         : crypto.randomBytes(32).toString('hex');
       const profile = ensureProfile(token);
-      return { token, inventory: { scrap: profile.scrap } };
+      return {
+        token,
+        inventory: { scrap: profile.scrap },
+        equipment: { armorPlating: profile.armorPlating },
+      };
     },
     grantScrap(token, amount) {
       if (typeof token !== 'string' || !PROFILE_TOKEN.test(token)) throw new TypeError('Invalid operative profile token');
@@ -63,6 +71,28 @@ function createProgressionStore(filePath) {
         throw error;
       }
       return { scrap: profile.scrap };
+    },
+    craftArmorPlating(token) {
+      if (typeof token !== 'string' || !PROFILE_TOKEN.test(token)) throw new TypeError('Invalid operative profile token');
+      const profile = ensureProfile(token);
+      if (profile.armorPlating) return { success: false, reason: 'already-crafted' };
+      if (profile.scrap < ARMOR_PLATING_COST) return { success: false, reason: 'insufficient-scrap' };
+
+      const previousScrap = profile.scrap;
+      profile.scrap -= ARMOR_PLATING_COST;
+      profile.armorPlating = true;
+      try {
+        persist();
+      } catch (error) {
+        profile.scrap = previousScrap;
+        profile.armorPlating = false;
+        throw error;
+      }
+      return {
+        success: true,
+        inventory: { scrap: profile.scrap },
+        equipment: { armorPlating: profile.armorPlating },
+      };
     },
   };
 }
@@ -84,4 +114,4 @@ function awardLoot(player, enemy, store) {
   return { type: 'loot', item: 'scrap', amount, inventory: player.inventory };
 }
 
-module.exports = { createProgressionStore, scrapDrop, awardLoot };
+module.exports = { createProgressionStore, scrapDrop, awardLoot, ARMOR_PLATING_COST };

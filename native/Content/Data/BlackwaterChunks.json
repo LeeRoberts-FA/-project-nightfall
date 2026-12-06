@@ -3,6 +3,13 @@
   "districtId": "blackwater-signal",
   "units": "cm",
   "streamingStatus": "manifest-only",
+  "activation": {
+    "preloadDistance": 1800
+  },
+  "packageRules": {
+    "baseRoot": "/Game/Nightfall/Maps/Chunks/",
+    "dlcRoot": "/Game/Nightfall/DLC/Blackwater/Maps/Chunks/"
+  },
   "persistentOwners": [
     "world-boundary",
     "main-roads",

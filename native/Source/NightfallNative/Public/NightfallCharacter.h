@@ -1,0 +1,137 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "InputActionValue.h"
+#include "NightfallCharacter.generated.h"
+
+class UAnimSequence;
+class UCameraComponent;
+class UEnhancedInputLocalPlayerSubsystem;
+class UInputMappingContext;
+class UMaterialInterface;
+class UStaticMesh;
+class USoundBase;
+class USpringArmComponent;
+class UStaticMeshComponent;
+
+UCLASS()
+class NIGHTFALLNATIVE_API ANightfallCharacter : public ACharacter
+{
+    GENERATED_BODY()
+
+public:
+    ANightfallCharacter();
+    virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+    virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+    virtual float TakeDamage(float Amount, const FDamageEvent& Event, AController* Instigator, AActor* Source) override;
+
+    bool IsCombatReady() const { return Health > 0; }
+    bool IsFocusing() const { return bAim; }
+    bool IsReloading() const { return bReloading; }
+    float GetHealth() const { return Health; }
+    int32 GetCells() const { return Cells; }
+    int32 GetReserve() const { return Reserve; }
+    FString GetStatusMessage() const;
+    void Reinforce(const FVector& Location);
+    void Resupply();
+
+    UFUNCTION(Client, Reliable)
+    void ClientStatus(const FString& Message);
+
+private:
+    void MoveForward(const FInputActionValue& Value);
+    void MoveRight(const FInputActionValue& Value);
+    void LookYaw(const FInputActionValue& Value);
+    void LookPitch(const FInputActionValue& Value);
+    void PadYaw(const FInputActionValue& Value);
+    void PadPitch(const FInputActionValue& Value);
+    void JumpPressed();
+    void JumpReleased();
+    void FirePressed();
+    void FireReleased();
+    void AimPressed();
+    void AimReleased();
+    void SprintPressed();
+    void SprintReleased();
+    void SwapShoulder();
+
+    void UpdateMovement();
+    void UpdateAnimation();
+    void Discharge();
+    void FinishReload();
+
+    UFUNCTION(Server, Reliable)
+    void ServerFire(bool bPressed);
+    UFUNCTION(Server, Reliable)
+    void ServerReload();
+    UFUNCTION(Server, Reliable)
+    void ServerInteract();
+    UFUNCTION(Server, Reliable)
+    void ServerAim(bool bPressed);
+    UFUNCTION(Server, Reliable)
+    void ServerSprint(bool bPressed);
+    UFUNCTION(NetMulticast, Unreliable)
+    void MulticastPulse(FVector_NetQuantize Start, FVector_NetQuantize End);
+    UFUNCTION()
+    void OnRep_Health();
+    UFUNCTION()
+    void OnRep_Stance();
+
+    UPROPERTY(VisibleAnywhere)
+    TObjectPtr<USpringArmComponent> CameraArm;
+    UPROPERTY(VisibleAnywhere)
+    TObjectPtr<UCameraComponent> FollowCamera;
+    UPROPERTY(VisibleAnywhere)
+    TObjectPtr<UStaticMeshComponent> Carbine;
+
+    UPROPERTY()
+    TObjectPtr<UInputMappingContext> Mapping;
+    TWeakObjectPtr<UEnhancedInputLocalPlayerSubsystem> InputSubsystem;
+
+    UPROPERTY()
+    TObjectPtr<UAnimSequence> Idle;
+    UPROPERTY()
+    TObjectPtr<UAnimSequence> Walk;
+    UPROPERTY()
+    TObjectPtr<UAnimSequence> Run;
+    UPROPERTY()
+    TObjectPtr<UAnimSequence> Aim;
+    UPROPERTY()
+    TObjectPtr<UAnimSequence> Reload;
+    UPROPERTY()
+    TObjectPtr<UAnimSequence> Down;
+    UPROPERTY()
+    TObjectPtr<UAnimSequence> Playing;
+    UPROPERTY()
+    TObjectPtr<USoundBase> PulseSound;
+    UPROPERTY()
+    TObjectPtr<UStaticMesh> PulseShape;
+    UPROPERTY()
+    TObjectPtr<UMaterialInterface> PulseMaterial;
+
+    UPROPERTY(ReplicatedUsing = OnRep_Health)
+    float Health = 100.f;
+    UPROPERTY(Replicated)
+    int32 Cells = 24;
+    UPROPERTY(Replicated)
+    int32 Reserve = 96;
+    UPROPERTY(Replicated)
+    bool bReloading = false;
+    UPROPERTY(ReplicatedUsing = OnRep_Stance)
+    bool bAim = false;
+    UPROPERTY(ReplicatedUsing = OnRep_Stance)
+    bool bSprint = false;
+
+    FString Status;
+    double StatusUntil = 0;
+    double LastInteraction = -1;
+    double NextPulse = 0;
+    double ProtectedUntil = 0;
+    float Shoulder = 1.f;
+    FTimerHandle FireTimer;
+    FTimerHandle ReloadTimer;
+};

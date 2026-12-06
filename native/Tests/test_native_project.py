@@ -1,0 +1,73 @@
+"""Verify authored data and import inputs without needing Unreal installed."""
+import itertools
+import json
+from pathlib import Path
+import struct
+import sys
+import unittest
+import wave
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "Tools"))
+from BuildNightfall import ART, verify_art
+
+
+class NativeProjectTest(unittest.TestCase):
+    def setUp(self):
+        self.data = json.loads((ROOT / "Content/Data/Blackwater.json").read_text(encoding="utf-8"))
+
+    def test_three_linked_districts_and_unique_landmarks(self):
+        self.assertEqual(self.data["schema"], 1)
+        self.assertEqual(self.data["units"], "cm")
+        regions = self.data["districts"]
+        starts = [region["startsAt"] for region in regions]
+        self.assertEqual(starts, sorted(set(starts)))
+        sites = self.data["sites"]
+        self.assertEqual([site["id"] for site in sites], ["triage", "pump", "relay"])
+        half_x, half_y = (coordinate / 2 for coordinate in self.data["bounds"])
+        self.assertEqual(starts[0], -half_x)
+        self.assertEqual(len({site["id"] for site in sites + self.data["caches"] + [self.data["extraction"]]}), 6)
+
+        points = [self.data["spawn"], self.data["extraction"]["location"]]
+        points.extend(item["location"] for item in sites + self.data["caches"] + self.data["patrols"])
+        self.assertTrue(all(abs(x) < half_x and abs(y) < half_y and z >= 0 for x,y,z in points))
+        self.assertEqual({sum(site["location"][0] >= start for start in starts) for site in sites}, {1,2,3})
+        for a,b in itertools.combinations(sites, 2):
+            distance = sum((x-y)**2 for x,y in zip(a["location"], b["location"]))
+            self.assertGreater(distance, (a["range"] + b["range"])**2)
+
+    def test_project_cooks_map_and_district_data(self):
+        project = json.loads((ROOT / "ProjectNightfall.uproject").read_text(encoding="utf-8"))
+        self.assertEqual(project["EngineAssociation"], "5.8")
+        self.assertEqual(project["Modules"], [{"Name":"NightfallNative","Type":"Runtime","LoadingPhase":"Default"}])
+        self.assertIn("EnhancedInput", [plugin["Name"] for plugin in project["Plugins"] if plugin["Enabled"]])
+        dlss = next(plugin for plugin in project["Plugins"] if plugin["Name"] == "DLSS")
+        self.assertTrue(dlss["Optional"])
+        self.assertEqual(dlss["PlatformAllowList"], ["Win64"])
+        engine = (ROOT / "Config/DefaultEngine.ini").read_text(encoding="utf-8")
+        packaging = (ROOT / "Config/DefaultGame.ini").read_text(encoding="utf-8")
+        self.assertIn("GameDefaultMap=/Game/Nightfall/Maps/Blackwater", engine)
+        self.assertIn('MapsToCook=(FilePath="/Game/Nightfall/Maps/Blackwater")', packaging)
+        self.assertIn('DirectoriesToAlwaysStageAsUFS=(Path="Data")', packaging)
+
+
+@unittest.skipUnless((ART / "manifest.json").exists(), "Art inputs are generated separately.")
+class NativeArtTest(unittest.TestCase):
+    def test_art_pack_has_valid_hashes_and_import_headers(self):
+        self.assertEqual(verify_art(ART), 34)
+        for model in ART.glob("*.fbx"):
+            with model.open("rb") as file:
+                self.assertTrue(file.read(27).startswith(b"Kaydara FBX Binary"))
+        for image in ART.glob("*.png"):
+            with image.open("rb") as file:
+                header = file.read(24)
+            self.assertEqual(header[:8], b"\x89PNG\r\n\x1a\n")
+            self.assertGreaterEqual(min(struct.unpack(">II", header[16:24])), 512)
+        with wave.open(str(ART / "Pulse.wav"), "rb") as audio:
+            self.assertEqual(audio.getframerate(), 48000)
+            self.assertEqual(audio.getnchannels(), 1)
+            self.assertGreater(audio.getnframes(), 10000)
+
+
+if __name__ == "__main__":
+    unittest.main()

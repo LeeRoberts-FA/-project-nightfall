@@ -31,6 +31,8 @@
     {"location": [-3020,-935,20],"type": "runner"},
     {"location": [4650,-4820,20],"type": "stalker"},
     {"location": [7390,-2710,20],"type": "runner"},
-    {"location": [11400,-530,20],"type": "stalker"}
+    {"location": [11400,-530,20],"type": "stalker"},
+    {"location": [-6850,-1190,20],"type": "stalker"},
+    {"location": [5900,-2100,20],"type": "runner"}
   ]
 }

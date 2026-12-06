@@ -1,3 +1,4 @@
+#include "NightfallInputRules.h"
 #include "ReconRules.h"
 
 #include <algorithm>
@@ -7,6 +8,17 @@
 
 int main()
 {
+    using Nightfall::Input::ApplyStickDeadZone;
+    assert(ApplyStickDeadZone(.12f, .12f) == 0.f);
+    assert(ApplyStickDeadZone(-.12f, .12f) == 0.f);
+    assert(std::abs(ApplyStickDeadZone(.6f, .2f) - .5f) < 1e-6f);
+    assert(std::abs(ApplyStickDeadZone(-.6f, .2f) + .5f) < 1e-6f);
+    assert(ApplyStickDeadZone(2.f, .12f) == 1.f);
+    assert(ApplyStickDeadZone(-1.f, 1.f) == -1.f);
+    assert(ApplyStickDeadZone(.5f, -1.f) == .5f);
+    assert(ApplyStickDeadZone(.1f, std::numeric_limits<float>::quiet_NaN()) == 0.f);
+    assert(ApplyStickDeadZone(std::numeric_limits<float>::infinity(), .12f) == 0.f);
+
     using namespace Nightfall::Recon;
     std::array<std::uint8_t, 3> Order{0, 1, 2};
     int Playthroughs = 0;

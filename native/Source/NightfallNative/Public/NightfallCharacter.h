@@ -15,7 +15,7 @@ class USoundBase;
 class USpringArmComponent;
 class UStaticMeshComponent;
 
-UCLASS()
+UCLASS(Config=Game)
 class NIGHTFALLNATIVE_API ANightfallCharacter : public ACharacter
 {
     GENERATED_BODY()
@@ -57,7 +57,10 @@ private:
     void AimReleased();
     void SprintPressed();
     void SprintReleased();
+    void InteractPressed();
+    void ContextPressed();
     void SwapShoulder();
+    float GetGamepadLookGain() const;
 
     void UpdateMovement();
     void UpdateAnimation();
@@ -69,7 +72,7 @@ private:
     UFUNCTION(Server, Reliable)
     void ServerReload();
     UFUNCTION(Server, Reliable)
-    void ServerInteract();
+    void ServerInteract(bool bReloadWithoutTarget);
     UFUNCTION(Server, Reliable)
     void ServerAim(bool bPressed);
     UFUNCTION(Server, Reliable)
@@ -91,6 +94,17 @@ private:
     UPROPERTY()
     TObjectPtr<UInputMappingContext> Mapping;
     TWeakObjectPtr<UEnhancedInputLocalPlayerSubsystem> InputSubsystem;
+
+    UPROPERTY(Config)
+    float GamepadMoveDeadZone = .12f;
+    UPROPERTY(Config)
+    float GamepadLookDeadZone = .12f;
+    UPROPERTY(Config)
+    float GamepadLookSensitivity = 1.f;
+    UPROPERTY(Config)
+    float GamepadAimSensitivity = .65f;
+    UPROPERTY(Config)
+    bool bInvertGamepadY = false;
 
     UPROPERTY()
     TObjectPtr<UAnimSequence> Idle;

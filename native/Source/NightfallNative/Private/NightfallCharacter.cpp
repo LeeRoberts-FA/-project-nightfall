@@ -24,6 +24,7 @@
 #include "Net/UnrealNetwork.h"
 #include "NightfallGame.h"
 #include "NightfallHostile.h"
+#include "NightfallInputRules.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
 
@@ -200,10 +201,14 @@ void ANightfallCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
     Hold(EKeys::LeftMouseButton, EKeys::Gamepad_RightTrigger, &ANightfallCharacter::FirePressed, &ANightfallCharacter::FireReleased);
     Hold(EKeys::RightMouseButton, EKeys::Gamepad_LeftTrigger, &ANightfallCharacter::AimPressed, &ANightfallCharacter::AimReleased);
     Hold(EKeys::LeftShift, EKeys::Gamepad_LeftThumbstick, &ANightfallCharacter::SprintPressed, &ANightfallCharacter::SprintReleased);
-    Input->BindAction(Button(EKeys::R, EKeys::Gamepad_FaceButton_Left), ETriggerEvent::Started, this, &ANightfallCharacter::ServerReload);
-    Input->BindAction(Button(EKeys::E, EKeys::Gamepad_FaceButton_Top), ETriggerEvent::Started, this, &ANightfallCharacter::ServerInteract);
+    Input->BindAction(Button(EKeys::R, {}), ETriggerEvent::Started, this, &ANightfallCharacter::ServerReload);
+    Input->BindAction(Button(EKeys::E, {}), ETriggerEvent::Started, this, &ANightfallCharacter::InteractPressed);
+    Input->BindAction(Button({}, EKeys::Gamepad_FaceButton_Left), ETriggerEvent::Started,
+        this, &ANightfallCharacter::ContextPressed);
     Input->BindAction(Button(EKeys::V, EKeys::Gamepad_RightShoulder), ETriggerEvent::Started, this, &ANightfallCharacter::SwapShoulder);
-    Subsystem->AddMappingContext(Mapping, 0);
+    FModifyContextOptions Options;
+    Options.bIgnoreAllPressedKeysUntilRelease = true;
+    Subsystem->AddMappingContext(Mapping, 0, Options);
 }
 
 void ANightfallCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const
@@ -222,7 +227,8 @@ void ANightfallCharacter::MoveForward(const FInputActionValue& Value)
     if (IsCombatReady())
     {
         const FRotator Rotation(0, GetControlRotation().Yaw, 0);
-        AddMovementInput(FRotationMatrix(Rotation).GetUnitAxis(EAxis::X), Value.Get<float>());
+        AddMovementInput(FRotationMatrix(Rotation).GetUnitAxis(EAxis::X),
+            Nightfall::Input::ApplyStickDeadZone(Value.Get<float>(), GamepadMoveDeadZone));
     }
 }
 void ANightfallCharacter::MoveRight(const FInputActionValue& Value)
@@ -230,20 +236,27 @@ void ANightfallCharacter::MoveRight(const FInputActionValue& Value)
     if (IsCombatReady())
     {
         const FRotator Rotation(0, GetControlRotation().Yaw, 0);
-        AddMovementInput(FRotationMatrix(Rotation).GetUnitAxis(EAxis::Y), Value.Get<float>());
+        AddMovementInput(FRotationMatrix(Rotation).GetUnitAxis(EAxis::Y),
+            Nightfall::Input::ApplyStickDeadZone(Value.Get<float>(), GamepadMoveDeadZone));
     }
 }
 void ANightfallCharacter::LookYaw(const FInputActionValue& Value) { AddControllerYawInput(Value.Get<float>() * .52f); }
 void ANightfallCharacter::LookPitch(const FInputActionValue& Value) { AddControllerPitchInput(-Value.Get<float>() * .52f); }
 void ANightfallCharacter::PadYaw(const FInputActionValue& Value)
 {
-    const float Axis = Value.Get<float>();
-    if (FMath::Abs(Axis) > .12f) AddControllerYawInput(Axis * 135.f * GetWorld()->GetDeltaSeconds());
+    const float Axis = Nightfall::Input::ApplyStickDeadZone(Value.Get<float>(), GamepadLookDeadZone);
+    AddControllerYawInput(Axis * GetGamepadLookGain() * 135.f * GetWorld()->GetDeltaSeconds());
 }
 void ANightfallCharacter::PadPitch(const FInputActionValue& Value)
 {
-    const float Axis = Value.Get<float>();
-    if (FMath::Abs(Axis) > .12f) AddControllerPitchInput(-Axis * 99.f * GetWorld()->GetDeltaSeconds());
+    const float Axis = Nightfall::Input::ApplyStickDeadZone(Value.Get<float>(), GamepadLookDeadZone);
+    const float Direction = bInvertGamepadY ? 1.f : -1.f;
+    AddControllerPitchInput(Direction * Axis * GetGamepadLookGain() * 99.f * GetWorld()->GetDeltaSeconds());
+}
+float ANightfallCharacter::GetGamepadLookGain() const
+{
+    const float Sensitivity = bAim ? GamepadAimSensitivity : GamepadLookSensitivity;
+    return FMath::IsFinite(Sensitivity) ? FMath::Clamp(Sensitivity, .05f, 4.f) : 1.f;
 }
 
 void ANightfallCharacter::JumpPressed() { if (IsCombatReady()) Jump(); }
@@ -254,6 +267,8 @@ void ANightfallCharacter::AimPressed() { bAim = IsCombatReady(); UpdateMovement(
 void ANightfallCharacter::AimReleased() { bAim = false; UpdateMovement(); ServerAim(false); }
 void ANightfallCharacter::SprintPressed() { bSprint = IsCombatReady(); UpdateMovement(); ServerSprint(bSprint); }
 void ANightfallCharacter::SprintReleased() { bSprint = false; UpdateMovement(); ServerSprint(false); }
+void ANightfallCharacter::InteractPressed() { ServerInteract(false); }
+void ANightfallCharacter::ContextPressed() { ServerInteract(true); }
 void ANightfallCharacter::SwapShoulder() { Shoulder *= -1; }
 
 void ANightfallCharacter::ServerAim_Implementation(bool bPressed)
@@ -412,16 +427,24 @@ void ANightfallCharacter::FinishReload()
     bReloading = false;
 }
 
-void ANightfallCharacter::ServerInteract_Implementation()
+void ANightfallCharacter::ServerInteract_Implementation(bool bReloadWithoutTarget)
 {
-    const double Now = GetWorld()->GetTimeSeconds();
-    if (Now - LastInteraction < .25 || !IsCombatReady())
+    ANightfallGameState* State = GetWorld()->GetGameState<ANightfallGameState>();
+    if (!IsCombatReady() || !State)
     {
         return;
     }
-    LastInteraction = Now;
-    if (ANightfallGameState* State = GetWorld()->GetGameState<ANightfallGameState>())
+
+    if (bReloadWithoutTarget && !State->FindInteraction(GetActorLocation()).Site)
     {
+        ServerReload();
+        return;
+    }
+
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (Now - LastInteraction >= .25)
+    {
+        LastInteraction = Now;
         State->Interact(*this);
     }
 }

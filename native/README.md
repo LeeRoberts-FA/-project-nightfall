@@ -31,9 +31,23 @@ To recreate the art pack, run `python native/Tools/BuildNightfall.py art` with B
 | Jump | Space | Cross or A |
 | Sprint | Left Shift | Left stick click |
 | Focus and pulse | Right and left mouse buttons | Left and right triggers |
-| Recharge | R | Square or X |
-| Survey, recover, extract | E | Triangle or Y |
-| Swap shoulders | V | Right bumper |
+| Recharge | R | Square or X away from an interaction target |
+| Survey, recover, extract | E | Square or X near a target |
+| Swap shoulders | V | R1 or right bumper |
+
+The server selects the Square action using the operative's position and expedition state. An obstructed interaction still takes precedence over recharging.
+
+The native game reads local controller tuning from the `[/Script/NightfallNative.NightfallCharacter]` section in `Game.ini`:
+
+| Setting | Default |
+| --- | --- |
+| `GamepadMoveDeadZone` | 0.12 |
+| `GamepadLookDeadZone` | 0.12 |
+| `GamepadLookSensitivity` | 1.0 |
+| `GamepadAimSensitivity` | 0.65 |
+| `bInvertGamepadY` | false |
+
+Melee on R3, evade/crouch on Circle, weapon swap on Triangle, abilities or tools, quick slots, map, and menu actions remain deferred until the corresponding native mechanics are available. The Tactical preset, per-action remapping, and vibration controls also remain pending. Validate USB DualSense bindings, controller reconnect, and window focus in a running Unreal build.
 
 ## Co-op and difficulty
 

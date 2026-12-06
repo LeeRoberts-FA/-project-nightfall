@@ -145,15 +145,18 @@ void ANightfallHUD::DrawStatus(const ANightfallCharacter& Player, const ANightfa
     Panel(FVector2D(Right, Bottom), FVector2D(237, 85) * Scale, Back);
     const FString Ammo = FString::Printf(TEXT("%02d  /  %03d"), Player.GetCells(), Player.GetReserve());
     Text(Ammo, FVector2D(Right + 13 * Scale, Bottom + 9 * Scale), 1.46f, Ink);
-    Text(Player.IsReloading() ? TEXT("CHARGING CELLS") : TEXT("PULSE CARBINE . R / SQUARE RELOAD"),
+    const FNightfallInteraction Use = State.FindInteraction(Player.GetActorLocation());
+    const bool bCanInteract = Use.Site && Player.IsCombatReady();
+    const TCHAR* ReloadPrompt = bCanInteract ? TEXT("PULSE CARBINE . R RELOAD")
+        : TEXT("PULSE CARBINE . R / SQUARE RELOAD");
+    Text(Player.IsReloading() ? TEXT("CHARGING CELLS") : ReloadPrompt,
         FVector2D(Right + 13 * Scale, Bottom + 59 * Scale), .86f, Secondary);
 
-    const FNightfallInteraction Use = State.FindInteraction(Player.GetActorLocation());
-    if (Use.Site && Player.IsCombatReady())
+    if (bCanInteract)
     {
         const TCHAR* Verb = Use.Kind == ENightfallInteraction::Survey ? TEXT("Survey")
             : Use.Kind == ENightfallInteraction::Cache ? TEXT("Open") : TEXT("Extract at");
-        const FString Prompt = FString::Printf(TEXT("E / TRIANGLE  %s %s"), Verb, *Use.Site->Name);
+        const FString Prompt = FString::Printf(TEXT("E / SQUARE  %s %s"), Verb, *Use.Site->Name);
         const FVector2D Anchor(Screen.X * .5, Screen.Y * .70);
         Panel(Anchor - FVector2D(238, 9) * Scale, FVector2D(476, 41) * Scale, Back);
         Text(Prompt, Anchor, 1.08f, Amber, true);

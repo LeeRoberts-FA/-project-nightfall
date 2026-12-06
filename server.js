@@ -1,7 +1,7 @@
 'use strict';
 const http=require('node:http'),crypto=require('node:crypto'),fs=require('node:fs'),path=require('node:path');
 const obstacles=require('./public/arena.json').obstacles;
-const {district, reconPatrols, activePatrol, advanceRecon}=require('./server/recon');
+const {district, reconPatrols, activePatrol, followCompanion, advanceRecon}=require('./server/recon');
 const {createProgressionStore,awardLoot}=require('./server/progression');
 const {OUTBREAK_WAVES,outbreakWave,waveClearScrap}=require('./server/zombies');
 const arenaSize={width:2000,height:1200};
@@ -62,7 +62,9 @@ function start(r){
   if(recon){
     r.surveyed=new Set();
     r.enemies=reconPatrols(r.difficulty).map(placement=>spawn(r,false,placement));
+    r.companion={id:'recon-sentinel',name:'SENTINEL',cls:'scout',leaderId:r.host,x:district.spawn.x-55,y:district.spawn.y+35};
   }else{
+    r.companion=null;
     nextWave(r);
   }
   broadcast(r,startedMessage(r));
@@ -107,6 +109,7 @@ if(m.type==='craft'){
 }
 function tick(dt,now){for(const r of rooms.values()){for(const p of [...r.players.values()])if(p.closed&&p.disconnectedAt&&now-p.disconnectedAt>=90000){remove(p);players.delete(p.id)}if(r.phase!=='playing'||!r.players.size||![...r.players.values()].some(p=>!p.closed))continue;
 const recon=r.mission==='recon',size=recon?district.size:arenaSize;
+if(recon&&r.companion)followCompanion(r.companion,r.players,dt,size);
 for(const p of r.players.values()){if(p.closed)continue;if(!p.alive){if(p.respawnAt&&now>=p.respawnAt){p.alive=true;p.hp=p.maxHp;p.x=350;p.y=600;if(recon)Object.assign(p,district.spawn);p.protectedUntil=now+4200;p.respawnAt=0}continue}
 const speed=classes[p.cls].speed*(1+.11*p.upgrades.mobility),len=Math.max(1,Math.hypot(p.mx||0,p.my||0));
 [p.x,p.y]=resolvePosition(p.x+(p.mx||0)/len*speed*dt,p.y+(p.my||0)/len*speed*dt,18,size);
@@ -155,7 +158,7 @@ if(recon){
   if(r.enemies.length===0&&!r.next){if(r.mission==='outbreak')completeOutbreakWave(r);r.next=now+2600}
   if(r.next&&now>=r.next)nextWave(r);
 }
-broadcast(r,{type:'snapshot',state:{...summary(r),enemies:r.enemies.map(e=>({id:e.id,x:Math.round(e.x),y:Math.round(e.y),hp:Math.ceil(e.hp),maxHp:e.maxHp,boss:e.boss,kind:e.kind,phase:e.phase,r:e.r})),bullets:r.bullets.map(b=>({x:Math.round(b.x),y:Math.round(b.y),enemy:b.enemy})),nextWave:r.next?Math.max(0,Math.ceil((r.next-now)/1000)):0}})
+broadcast(r,{type:'snapshot',state:{...summary(r),...(r.companion&&{companion:{...r.companion,x:Math.round(r.companion.x),y:Math.round(r.companion.y),alive:true}}),enemies:r.enemies.map(e=>({id:e.id,x:Math.round(e.x),y:Math.round(e.y),hp:Math.ceil(e.hp),maxHp:e.maxHp,boss:e.boss,kind:e.kind,phase:e.phase,r:e.r})),bullets:r.bullets.map(b=>({x:Math.round(b.x),y:Math.round(b.y),enemy:b.enemy})),nextWave:r.next?Math.max(0,Math.ceil((r.next-now)/1000)):0}})
 }}
 function parseFrames(p,buf){p.buffer=Buffer.concat([p.buffer,buf]);while(p.buffer.length>=2){const b=p.buffer,opcode=b[0]&15,masked=!!(b[1]&128);let len=b[1]&127,pos=2;if(len===126){if(b.length<4)return;len=b.readUInt16BE(2);pos=4}else if(len===127){if(b.length<10)return;len=Number(b.readBigUInt64BE(2));pos=10}if(len>65536){p.socket.destroy();return}if(!masked){p.socket.destroy();return}if(b.length<pos+4+len)return;const mask=b.subarray(pos,pos+4),data=Buffer.from(b.subarray(pos+4,pos+4+len));for(let i=0;i<data.length;i++)data[i]^=mask[i%4];p.buffer=b.subarray(pos+4+len);if(opcode===8){p.socket.end();return}if(opcode===9){p.socket.write(Buffer.from([0x8a,0]));continue}if(opcode===1){try{handle(p,JSON.parse(data.toString('utf8')))}catch{}}}}
 const root=path.join(__dirname,'public'),mime={'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.glb':'model/gltf-binary','.webp':'image/webp','.png':'image/png','.json':'application/json','.svg':'image/svg+xml','.ico':'image/x-icon','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif'};

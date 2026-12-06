@@ -64,6 +64,10 @@ test('recon survey progress reaches both WebSocket clients and survives a reconn
   const guestStart=await guest.next('started');
   assert.deepEqual(guestStart.district,district);
   assert.deepEqual(guestStart.room.surveyed,[]);
+  const [hostSnapshot,guestSnapshot]=await Promise.all([host.next('snapshot'),guest.next('snapshot')]);
+  assert.deepEqual(hostSnapshot.state.companion,guestSnapshot.state.companion);
+  assert.equal(hostSnapshot.state.companion.id,'recon-sentinel');
+  const companionStart=hostSnapshot.state.companion;
   const first=district.sites[0];
   const dx=first.x-district.spawn.x,dy=first.y-district.spawn.y,length=Math.hypot(dx,dy);
   host.send({type:'input',mx:dx/length,my:dy/length,angle:Math.atan2(dy,dx)});
@@ -76,6 +80,8 @@ test('recon survey progress reaches both WebSocket clients and survives a reconn
   }
   const [a,b]=await Promise.all([observedSurvey(host),observedSurvey(guest)]);
   assert.deepEqual(a.surveyed,b.surveyed);
+  assert.deepEqual(a.companion,b.companion);
+  assert.ok(a.companion.x>companionStart.x+100,'the server moves the companion along with the operative');
   host.close();
   const restored=await client(port);sockets.push(restored);
   restored.send({type:'resume',code:identity.code,token:identity.resumeToken});

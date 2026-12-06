@@ -47,6 +47,8 @@ The Three.js renderer selects explicit mobile or desktop budgets at startup. Mob
 
 Select **Blackwater Recon** and choose solo training or an online squad. Follow the waypoint through Quarantine Street and the East Industrial Yard. Walk into the three survey rings in any order. Every survey grants XP to the squad, and the first living operative to reach the evacuation pad after all three surveys extracts the team.
 
+The East Industrial Yard also has an open safehouse interior to explore. Follow the marked entrance and floor arrows to find the salvage-cache landmark; low crate stacks provide cover while keeping the route through the doorway clear.
+
 Mission wins are recorded by the server against each operative's profile. Recon extraction permanently unlocks the Blackwater safehouse; cleared operations and the safehouse unlock are shown at deployment and survive server restarts when `NIGHTFALL_DATA_FILE` points to durable storage. Squad leaders can replay the same operation from the mission report or return to deployment to select another.
 
 Standard browser-mapped gamepads support in-mission movement, aiming, firing, reloading, class abilities and camera rotation. Press a button to wake the controller, then use the in-game rules to find your layout. On touchscreens, use the right stick to aim and hold the separate FIRE button to shoot.

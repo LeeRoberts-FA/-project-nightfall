@@ -3,6 +3,7 @@ import { GLTFLoader } from '/GLTFLoader.js';
 import { clone as cloneSkinned } from '/SkeletonUtils.js';
 import { mergeGeometries } from '/utils/BufferGeometryUtils.js';
 import { buildReconScene, updateReconMarkers } from '/recon-scene.js';
+import { selectPerformanceProfile } from '/performance-profile.mjs';
 
 const SCALE = .035;
 const Y = new THREE.Vector3(0, 1, 0);
@@ -10,13 +11,13 @@ const mix = (a,b,t) => a+(b-a)*t;
 export class NightfallScene {
   constructor(canvas) {
     this.canvas=canvas;
-    this.mobileProfile=window.matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth,window.innerHeight)<900;
-    this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,this.mobileProfile?1.25:1.5));
+    this.performanceProfile=selectPerformanceProfile({coarsePointer:window.matchMedia('(pointer: coarse)').matches,width:window.innerWidth,height:window.innerHeight});
+    this.renderer=new THREE.WebGLRenderer({canvas,antialias:this.performanceProfile.antialias,powerPreference:'high-performance'});
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,this.performanceProfile.maxPixelRatio));
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;
     this.renderer.toneMapping=THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure=1.22;
-    this.renderer.shadowMap.enabled=true;
+    this.renderer.shadowMap.enabled=this.performanceProfile.shadows;
     this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     this.scene=new THREE.Scene();this.scene.background=new THREE.Color(0x18242d);
     this.scene.fog=new THREE.Fog(0x27383f,30,85);
@@ -25,8 +26,8 @@ export class NightfallScene {
     this.loader=new GLTFLoader();this.tick=0;this.lastMode='';this.cameraAt=new THREE.Vector3();this.tmpPos=new THREE.Vector3();this.tmpTarget=new THREE.Vector3();this.tmpDesired=new THREE.Vector3();this.tmpOffset=new THREE.Vector3();this.tmpFlash=new THREE.Vector3();
     this.geo={box:new THREE.BoxGeometry(1,1,1),sphere:new THREE.SphereGeometry(1,18,12),cyl:new THREE.CylinderGeometry(.5,.5,1,12)};
     this.scene.add(new THREE.HemisphereLight(0xa0bdce,0x282d2d,1.35));
-    const sun=this.sun=new THREE.DirectionalLight(0xb0c8d9,1.9);sun.position.set(-25,38,18);sun.castShadow=true;
-    sun.shadow.mapSize.set(this.mobileProfile?512:1024,this.mobileProfile?512:1024);Object.assign(sun.shadow.camera,{left:-23,right:23,top:23,bottom:-23,near:.1,far:95});sun.shadow.bias=-.0007;sun.shadow.normalBias=.025;this.scene.add(sun,sun.target);
+    const sun=this.sun=new THREE.DirectionalLight(0xb0c8d9,1.9);sun.position.set(-25,38,18);sun.castShadow=this.performanceProfile.shadows;
+    const shadowSize=this.performanceProfile.shadowMapSize||1;sun.shadow.mapSize.set(shadowSize,shadowSize);Object.assign(sun.shadow.camera,{left:-23,right:23,top:23,bottom:-23,near:.1,far:95});sun.shadow.bias=-.0007;sun.shadow.normalBias=.025;this.scene.add(sun,sun.target);
     this.flash=new THREE.PointLight(0xffbf71,0,5,2);this.scene.add(this.flash);
     this.characterFill=new THREE.PointLight(0x9fc3d6,0,7,2);this.scene.add(this.characterFill);
     this.litGlassMaterial=new THREE.MeshStandardMaterial({color:0xe9ac60,emissive:0xff9c40,emissiveIntensity:.65});
@@ -38,7 +39,7 @@ export class NightfallScene {
   world(x,y){return [x*SCALE-35,0,y*SCALE-21]}
   mat(color,metalness=0,roughness=.8){const k=color+'-'+metalness+'-'+roughness;if(!this.materials.has(k))this.materials.set(k,new THREE.MeshStandardMaterial({color,metalness,roughness}));return this.materials.get(k)}
   mesh(parent,kind,color,pos,scale=[1,1,1],metal=0){const m=new THREE.Mesh(this.geo[kind],this.mat(color,metal));m.position.set(...pos);m.scale.set(...scale);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
-  setupTextures(){const loader=new THREE.TextureLoader();const load=(name,color,repeat)=>{const t=loader.load('/textures/'+name);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(...repeat);t.anisotropy=Math.min(4,this.renderer.capabilities.getMaxAnisotropy());if(color)t.colorSpace=THREE.SRGBColorSpace;return t};const surface=(name,repeat,roughness)=>new THREE.MeshStandardMaterial({map:load(name+'-color.webp',true,repeat),normalMap:load(name+'-normal.webp',false,repeat),roughnessMap:load(name+'-rough.webp',false,repeat),normalScale:new THREE.Vector2(.4,.4),roughness});this.pbr={asphalt:surface('asphalt',[12,8],.63),bricks:surface('brick',[2,3],.96),concrete:surface('concrete',[3,2],.9)};
+  setupTextures(){const loader=new THREE.TextureLoader();const load=(name,color,repeat)=>{const t=loader.load('/textures/'+name);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(...repeat);t.anisotropy=Math.min(this.performanceProfile.maxAnisotropy,this.renderer.capabilities.getMaxAnisotropy());if(color)t.colorSpace=THREE.SRGBColorSpace;return t};const surface=(name,repeat,roughness)=>new THREE.MeshStandardMaterial({map:load(name+'-color.webp',true,repeat),normalMap:load(name+'-normal.webp',false,repeat),roughnessMap:load(name+'-rough.webp',false,repeat),normalScale:new THREE.Vector2(.4,.4),roughness});this.pbr={asphalt:surface('asphalt',[12,8],.63),bricks:surface('brick',[2,3],.96),concrete:surface('concrete',[3,2],.9)};
     // Fine woven grain shared by uniforms; geometry and material groups retain original art detail.
     const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#a2a090';ctx.fillRect(0,0,128,128);for(let i=0;i<128;i+=2){ctx.fillStyle=i%4?'#898b7a':'#b5b3a3';ctx.fillRect(i,0,1,128);ctx.fillStyle='#6c706844';ctx.fillRect(0,i,128,1)}this.fabric=new THREE.CanvasTexture(c);this.fabric.wrapS=this.fabric.wrapT=THREE.RepeatWrapping;this.fabric.repeat.set(5,5);
     // Original, reusable scarred-cloth texture: visibly different from the clean soldier uniform.
@@ -84,8 +85,8 @@ export class NightfallScene {
     this.eastWall=new THREE.Group();g.add(this.eastWall);
     this.buildPerimeterWall(this.eastWall,38);
     this.batchArchitecture(this.eastWall);
-    this.rainGeo=new THREE.BufferGeometry();const pts=new Float32Array(600*3);for(let i=0;i<600;i++){pts[i*3]=Math.sin(i*142)*45;pts[i*3+1]=(i%100)*.18;pts[i*3+2]=Math.cos(i*74)*32}this.rainGeo.setAttribute('position',new THREE.BufferAttribute(pts,3));this.rain=new THREE.Points(this.rainGeo,new THREE.PointsMaterial({color:0xadc9cc,size:.025,transparent:true,opacity:.35,depthWrite:false}));g.add(this.rain);
-    this.bulletGeo=new THREE.SphereGeometry(.045,6,4);this.bulletMaterial=new THREE.MeshBasicMaterial({color:0xffd59b});this.hostileMaterial=new THREE.MeshBasicMaterial({color:0xb4f23b});this.bulletPool=[];for(let i=0;i<100;i++){const b=new THREE.Mesh(this.bulletGeo,this.bulletMaterial);b.visible=false;this.scene.add(b);this.bulletPool.push(b)}
+    this.rainGeo=new THREE.BufferGeometry();const rainCount=this.performanceProfile.rainParticles,pts=new Float32Array(rainCount*3);for(let i=0;i<rainCount;i++){pts[i*3]=Math.sin(i*142)*45;pts[i*3+1]=(i%100)*.18;pts[i*3+2]=Math.cos(i*74)*32}this.rainGeo.setAttribute('position',new THREE.BufferAttribute(pts,3));this.rain=new THREE.Points(this.rainGeo,new THREE.PointsMaterial({color:0xadc9cc,size:.025,transparent:true,opacity:.35,depthWrite:false}));g.add(this.rain);
+    this.bulletGeo=new THREE.SphereGeometry(.045,6,4);this.bulletMaterial=new THREE.MeshBasicMaterial({color:0xffd59b});this.hostileMaterial=new THREE.MeshBasicMaterial({color:0xb4f23b});this.bulletPool=[];for(let i=0;i<this.performanceProfile.bulletPoolSize;i++){const b=new THREE.Mesh(this.bulletGeo,this.bulletMaterial);b.visible=false;this.scene.add(b);this.bulletPool.push(b)}
   }
   buildPerimeterWall(group,x){
     this.mesh(group,'box',0x333d3d,[x,1.25,0],[.65,2.5,48]);

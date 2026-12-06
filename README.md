@@ -41,6 +41,8 @@ Keeps the authoritative Node/WebSocket game and both operations. Adds a stable c
 
 `npm test` now runs full Recruit missions against the same authoritative combat tick, collision checks and independent WebSocket movement/ammunition replication. CI captures mobile and desktop combat, checks actual animated bounds and movement, and saves screenshots. These checks do not replace the final Handshake test with two real people on separate physical devices.
 
+The Three.js renderer selects explicit mobile or desktop budgets at startup. Mobile caps device-pixel ratio at 1.25, disables multisampling and shadow maps, limits anisotropy to 2, and uses 240 rain particles / 60 pooled bullets; desktop uses a 1.5 pixel-ratio cap, antialiasing, 1024² shadows, anisotropy 4, and 600 rain particles / 100 bullets. Contact shadows remain on mobile. Automated unit and browser smoke checks assert the selected settings.
+
 ## Blackwater Recon
 
 Select **Blackwater Recon** and choose solo training or an online squad. Follow the waypoint through Quarantine Street and the East Industrial Yard. Walk into the three survey rings in any order. Every survey grants XP to the squad, and the first living operative to reach the evacuation pad after all three surveys extracts the team.

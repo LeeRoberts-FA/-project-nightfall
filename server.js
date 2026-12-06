@@ -4,6 +4,7 @@ const obstacles=require('./public/arena.json').obstacles;
 const {district, reconPatrols, activePatrol, followCompanion, advanceRecon}=require('./server/recon');
 const {createProgressionStore,awardLoot}=require('./server/progression');
 const {OUTBREAK_WAVES,outbreakWave,waveClearScrap}=require('./server/zombies');
+const {chooseSquadTarget,formationGoal}=require('./server/hostile-squads');
 const arenaSize={width:2000,height:1200};
 function resolvePosition(x,y,radius=18,size=arenaSize){
   for(const obstacle of obstacles){
@@ -40,7 +41,7 @@ function spawn(r,boss=false,placement){
     kind=placement?.kind|| (boss?(outbreak?'harvester':'warden'):!outbreak?'drone':r.wave>=4&&roll<.16?'bloater':r.wave>=2&&roll<.45?'runner':r.wave>=3&&roll<.62?'spitter':'shambler');
   }
   const hp=Math.ceil((boss?(outbreak?1250:1100)+(r.players.size-1)*500:kind==='bloater'?115+14*r.wave:kind==='runner'?30+8*r.wave:kind==='spitter'?45+9*r.wave:38+12*r.wave)*(r.mode==='solo'?.76:1)*d.enemyHp);
-  return {id:uid(),x,y,hp,maxHp:hp,r:boss?78:kind==='bloater'?30:kind==='runner'?17:20,boss,kind,home:placement&&Number.isFinite(placement.x)&&Number.isFinite(placement.y)?placement:undefined,hitAt:0,attackAt:0,phase:1,speed:(kind==='runner'?190:kind==='bloater'?55:kind==='spitter'?88:boss?80:105)*d.enemySpeed};
+  return {id:uid(),x,y,hp,maxHp:hp,r:boss?78:kind==='bloater'?30:kind==='runner'?17:20,boss,kind,home:placement&&Number.isFinite(placement.x)&&Number.isFinite(placement.y)?placement:undefined,...(placement?.squadId&&{squadId:placement.squadId,squadLeader:placement.squadLeader,role:placement.role,formationSlot:placement.formationSlot}),hitAt:0,attackAt:0,phase:1,speed:(kind==='runner'?190:kind==='bloater'?55:kind==='spitter'?88:boss?80:105)*d.enemySpeed};
 }
 function nextWave(r){r.wave++;r.enemies=[];r.bullets=[];r.next=0;const d=DIFFICULTIES[r.difficulty],outbreak=r.mission==='outbreak',definition=outbreak?outbreakWave(r.wave,(r.mode==='solo'?.82:1)*d.spawns):null,boss=outbreak?!!definition?.boss:r.wave===4;if(outbreak){for(const kind of definition?.enemies||[])r.enemies.push(spawn(r,boss,{kind}))}else{const count=boss?1:Math.max(2,Math.ceil((3+r.wave*2+(r.players.size-1)*2)*(r.mode==='solo'?.82:1)*d.spawns));for(let n=0;n<count;n++)r.enemies.push(spawn(r,boss))}broadcast(r,{type:'notice',message:boss?'BOSS INBOUND — '+(outbreak?'THE HARVESTER':'THE WARDEN TITAN'):(outbreak?'INFECTION SURGE ':'HOSTILE WAVE ')+r.wave+' — '+r.enemies.length+' CONTACTS'})}
 function startedMessage(r,resumed){
@@ -148,8 +149,19 @@ if(p.useAbility){
 }
 }
 const alive=[...r.players.values()].filter(p=>p.alive&&!p.closed);
+const squads=new Map();
+if(recon)for(const enemy of r.enemies)if(enemy.squadId){
+  if(!squads.has(enemy.squadId))squads.set(enemy.squadId,[]);
+  squads.get(enemy.squadId).push(enemy);
+}
+const squadTargets=new Map();
+for(const [id,squad] of squads){
+  squadTargets.set(id,chooseSquadTarget(squad,alive,target=>squad.some(enemy=>activePatrol(enemy.home,enemy,target))));
+}
 for(const e of r.enemies){if(e.hp<=0)continue;
-  const targets=e.home?alive.filter(p=>activePatrol(e.home,e,p)):alive;
+  const squad=squads.get(e.squadId);
+  const selected=squadTargets.get(e.squadId);
+  const targets=squad?selected&&activePatrol(e.home,e,selected)?[selected]:[]:e.home?alive.filter(p=>activePatrol(e.home,e,p)):alive;
   if(!targets.length){
     if(e.home){
       const dx=e.home.x-e.x,dy=e.home.y-e.y;
@@ -158,7 +170,23 @@ for(const e of r.enemies){if(e.hp<=0)continue;
     }
     continue;
   }
-  const p=targets.reduce((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)<Math.hypot(b.x-e.x,b.y-e.y)?a:b),angle=Math.atan2(p.y-e.y,p.x-e.x),d=Math.hypot(p.x-e.x,p.y-e.y);if(e.boss){e.phase=e.hp/e.maxHp<.35?3:e.hp/e.maxHp<.7?2:1;if(d>180){e.x+=Math.cos(angle)*e.speed*dt;e.y+=Math.sin(angle)*e.speed*dt}if(now>e.attackAt){for(let a=0;a<Math.PI*2;a+=Math.PI/(5+e.phase*2))shoot(r,{x:e.x,y:e.y,id:e.id,cls:'assault',upgrades:{damage:0}},a,true);e.attackAt=now+(2100-e.phase*330)/DIFFICULTIES[r.difficulty].enemySpeed}}else{if(e.kind==='spitter'&&d<500&&d>160&&now>e.attackAt){shoot(r,{x:e.x,y:e.y,id:e.id,cls:'assault',upgrades:{damage:0}},angle,true);e.attackAt=now+1900/DIFFICULTIES[r.difficulty].enemySpeed}const safe=e.kind==='spitter'?190:35;if(d>safe){e.x+=Math.cos(angle)*e.speed*dt;e.y+=Math.sin(angle)*e.speed*dt}for(const other of r.enemies){if(other===e||other.hp<=0)continue;const dx=e.x-other.x,dy=e.y-other.y,sep=Math.hypot(dx,dy)||1;if(sep<e.r+other.r+10){const push=(e.r+other.r+10-sep)*.16;e.x+=dx/sep*push;e.y+=dy/sep*push}}if(d<e.r+24&&now>e.hitAt){if(now>(p.protectedUntil||0)){p.hp=Math.max(0,p.hp-(e.kind==='bloater'?18:9)*DIFFICULTIES[r.difficulty].enemyDamage);p.protectedUntil=now+650}e.hitAt=now+(e.kind==='runner'?1100:1500)}}}
+  const p=targets.reduce((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)<Math.hypot(b.x-e.x,b.y-e.y)?a:b);
+  const angle=Math.atan2(p.y-e.y,p.x-e.x),d=Math.hypot(p.x-e.x,p.y-e.y);
+  if(e.boss){
+    e.phase=e.hp/e.maxHp<.35?3:e.hp/e.maxHp<.7?2:1;
+    if(d>180){e.x+=Math.cos(angle)*e.speed*dt;e.y+=Math.sin(angle)*e.speed*dt}
+    if(now>e.attackAt){for(let a=0;a<Math.PI*2;a+=Math.PI/(5+e.phase*2))shoot(r,{x:e.x,y:e.y,id:e.id,cls:'assault',upgrades:{damage:0}},a,true);e.attackAt=now+(2100-e.phase*330)/DIFFICULTIES[r.difficulty].enemySpeed}
+  }else{
+    const goal=squad?formationGoal(e,squad,p):p;
+    const goalDistance=Math.hypot(goal.x-e.x,goal.y-e.y);
+    const moveAngle=Math.atan2(goal.y-e.y,goal.x-e.x);
+    if(e.kind==='spitter'&&d<500&&d>160&&now>e.attackAt){shoot(r,{x:e.x,y:e.y,id:e.id,cls:'assault',upgrades:{damage:0}},angle,true);e.attackAt=now+1900/DIFFICULTIES[r.difficulty].enemySpeed}
+    const safe=e.kind==='spitter'?190:35;
+    if(d>safe&&goalDistance>8){e.x+=Math.cos(moveAngle)*e.speed*dt;e.y+=Math.sin(moveAngle)*e.speed*dt}
+    for(const other of r.enemies){if(other===e||other.hp<=0)continue;const dx=e.x-other.x,dy=e.y-other.y,sep=Math.hypot(dx,dy)||1;if(sep<e.r+other.r+10){const push=(e.r+other.r+10-sep)*.16;e.x+=dx/sep*push;e.y+=dy/sep*push}}
+    if(d<e.r+24&&now>e.hitAt){if(now>(p.protectedUntil||0)){p.hp=Math.max(0,p.hp-(e.kind==='bloater'?18:9)*DIFFICULTIES[r.difficulty].enemyDamage);p.protectedUntil=now+650}e.hitAt=now+(e.kind==='runner'?1100:1500)}
+  }
+}
 for(const e of r.enemies){[e.x,e.y]=resolvePosition(e.x,e.y,Math.min(e.r,26),size)}
 for(const b of r.bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.ttl-=dt;if(obstacles.some(o=>Math.hypot(b.x-o.x,b.y-o.y)<o.r))b.ttl=0;if(b.ttl<=0)continue;if(b.enemy){for(const p of r.players.values()){if(!p.closed&&p.alive&&Math.hypot(b.x-p.x,b.y-p.y)<22){if(now>(p.protectedUntil||0)){p.hp=Math.max(0,p.hp-b.damage);p.protectedUntil=now+650}b.ttl=0;break}}}else{for(const e of r.enemies){if(e.hp>0&&Math.hypot(b.x-e.x,b.y-e.y)<e.r+5){e.hp-=b.damage;b.ttl=0;if(e.hp<=0){const p=r.players.get(b.id);if(p){p.kills++;reward(p,e.boss?450:e.kind==='bloater'?42:e.kind==='spitter'?34:24);try{send(p,awardLoot(p,e,progression))}catch(error){console.error('Could not persist salvage:',error.message);send(p,{type:'notice',message:'SALVAGE STORAGE UNAVAILABLE — REWARD NOT SAVED'})}}if(e.boss){completeOutbreakWave(r);finish(r,true);break}}break}}}}
 r.bullets=r.bullets.filter(b=>b.ttl>0);r.enemies=r.enemies.filter(e=>e.hp>0);for(const p of r.players.values()){if(p.alive&&p.hp<=0){p.alive=false;p.useAbility=false;if(r.lives>0){r.lives--;p.respawnAt=now+4000}else p.respawnAt=0}}
@@ -173,7 +201,7 @@ if(recon){
   if(r.enemies.length===0&&!r.next){if(r.mission==='outbreak')completeOutbreakWave(r);r.next=now+2600}
   if(r.next&&now>=r.next)nextWave(r);
 }
-broadcast(r,{type:'snapshot',state:{...summary(r),...(r.companion&&{companion:{...r.companion,x:Math.round(r.companion.x),y:Math.round(r.companion.y),alive:true}}),enemies:r.enemies.map(e=>({id:e.id,x:Math.round(e.x),y:Math.round(e.y),hp:Math.ceil(e.hp),maxHp:e.maxHp,boss:e.boss,kind:e.kind,phase:e.phase,r:e.r})),bullets:r.bullets.map(b=>({x:Math.round(b.x),y:Math.round(b.y),enemy:b.enemy})),nextWave:r.next?Math.max(0,Math.ceil((r.next-now)/1000)):0}})
+broadcast(r,{type:'snapshot',state:{...summary(r),...(r.companion&&{companion:{...r.companion,x:Math.round(r.companion.x),y:Math.round(r.companion.y),alive:true}}),enemies:r.enemies.map(e=>({id:e.id,x:Math.round(e.x),y:Math.round(e.y),hp:Math.ceil(e.hp),maxHp:e.maxHp,boss:e.boss,kind:e.kind,phase:e.phase,r:e.r,...(e.squadId&&{squadId:e.squadId,role:e.role})})),bullets:r.bullets.map(b=>({x:Math.round(b.x),y:Math.round(b.y),enemy:b.enemy})),nextWave:r.next?Math.max(0,Math.ceil((r.next-now)/1000)):0}})
 }}
 function parseFrames(p,buf){p.buffer=Buffer.concat([p.buffer,buf]);while(p.buffer.length>=2){const b=p.buffer,opcode=b[0]&15,masked=!!(b[1]&128);let len=b[1]&127,pos=2;if(len===126){if(b.length<4)return;len=b.readUInt16BE(2);pos=4}else if(len===127){if(b.length<10)return;len=Number(b.readBigUInt64BE(2));pos=10}if(len>65536){p.socket.destroy();return}if(!masked){p.socket.destroy();return}if(b.length<pos+4+len)return;const mask=b.subarray(pos,pos+4),data=Buffer.from(b.subarray(pos+4,pos+4+len));for(let i=0;i<data.length;i++)data[i]^=mask[i%4];p.buffer=b.subarray(pos+4+len);if(opcode===8){p.socket.end();return}if(opcode===9){p.socket.write(Buffer.from([0x8a,0]));continue}if(opcode===1){try{handle(p,JSON.parse(data.toString('utf8')))}catch{}}}}
 const root=path.join(__dirname,'public'),mime={'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.glb':'model/gltf-binary','.webp':'image/webp','.png':'image/png','.json':'application/json','.svg':'image/svg+xml','.ico':'image/x-icon','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif'};

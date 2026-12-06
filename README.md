@@ -37,7 +37,7 @@ Run `npm test` to execute WebSocket protocol / multiplayer checks and the live m
 
 ## 1.3 — Quarantine release
 
-Keeps the authoritative Node/WebSocket game and both operations. Adds a stable camera independent of targeting, standing-pose-normalized BAMEN rigged characters, material-based infected variants, a credited M4A1 and destroyed-car model, PBR street surfaces, architectural dressing, rain, shadows, health feedback, boss phases, explicit aim assist, 30-round magazines, automatic/manual reload, synthesized optional gunfire, in-game exit and correct mission result text. Menu key art is separate from gameplay rendering.
+Keeps the authoritative Node/WebSocket game and both operations. Adds a stable camera independent of targeting, standing-pose-normalized BAMEN rigged characters, material-based infected variants, a credited M4A1 and destroyed-car model, PBR street surfaces, architectural dressing, rain, shadows, and a cool camera-side character fill that tracks the playable operative without adding shadow passes. Also includes health feedback, boss phases, explicit aim assist, 30-round magazines, automatic/manual reload, synthesized optional gunfire, in-game exit and correct mission result text. Menu key art is separate from gameplay rendering.
 
 `npm test` now runs full Recruit missions against the same authoritative combat tick, collision checks and independent WebSocket movement/ammunition replication. CI captures mobile and desktop combat, checks actual animated bounds and movement, and saves screenshots. These checks do not replace the final Handshake test with two real people on separate physical devices.
 

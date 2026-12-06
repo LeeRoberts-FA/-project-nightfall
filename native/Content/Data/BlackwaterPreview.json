@@ -30,6 +30,142 @@
         3.7
       ],
       "watts": 750
+    },
+    {
+      "kind": "surface",
+      "material": "Concrete",
+      "location": [
+        46.2,
+        61.9,
+        0.07
+      ],
+      "size": [
+        32,
+        10.2,
+        0.14
+      ]
+    },
+    {
+      "kind": "model",
+      "asset": "Container",
+      "location": [
+        57.8,
+        60.9,
+        0.15
+      ],
+      "yaw": -3
+    },
+    {
+      "kind": "model",
+      "asset": "Container",
+      "location": [
+        57.8,
+        60.9,
+        2.75
+      ],
+      "yaw": -3
+    },
+    {
+      "kind": "model",
+      "asset": "Container",
+      "location": [
+        38.0,
+        64.5,
+        0.15
+      ],
+      "yaw": 0
+    },
+    {
+      "kind": "model",
+      "asset": "Container",
+      "location": [
+        30.5,
+        64.5,
+        0.15
+      ],
+      "yaw": 0
+    },
+    {
+      "kind": "model",
+      "asset": "Container",
+      "location": [
+        38.3,
+        64.5,
+        2.75
+      ],
+      "yaw": 0
+    },
+    {
+      "kind": "model",
+      "asset": "ValveTank",
+      "location": [
+        61.0,
+        65.7,
+        0.15
+      ],
+      "yaw": 90
+    },
+    {
+      "kind": "model",
+      "asset": "Barrier",
+      "location": [
+        42.0,
+        57.1,
+        0.15
+      ],
+      "yaw": 0
+    },
+    {
+      "kind": "model",
+      "asset": "Barrier",
+      "location": [
+        46.6,
+        57.1,
+        0.15
+      ],
+      "yaw": 0
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        53.9,
+        59.0,
+        0.17
+      ],
+      "size": [
+        0.16,
+        6.6,
+        0.04
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "RoadMark",
+      "location": [
+        45.5,
+        61.7,
+        0.17
+      ],
+      "size": [
+        10.5,
+        0.12,
+        0.04
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "RoadMark",
+      "location": [
+        45.5,
+        65.7,
+        0.17
+      ],
+      "size": [
+        10.5,
+        0.12,
+        0.04
+      ]
     }
   ]
 }

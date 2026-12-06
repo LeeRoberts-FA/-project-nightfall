@@ -1,8 +1,114 @@
 import * as THREE from '/three.module.js';
+import { RECON_INTERIOR } from '/recon-interior-layout.mjs';
 
 const hazard = 0xdfb266;
 const metal = 0x4b5854;
 const frame = 0x38413c;
+
+function buildReconInterior(view, scenery) {
+  const layout = RECON_INTERIOR;
+  const { x: centerX, z: centerZ } = layout.center;
+  const halfWidth = layout.width / 2;
+  const halfDepth = layout.depth / 2;
+  const frontZ = centerZ + halfDepth;
+  const rearZ = centerZ - halfDepth;
+  const wallThickness = .28;
+  const wallColor = 0x53594e;
+  const wall = (x, z, width, depth) => {
+    const piece = view.mesh(scenery, 'box', wallColor, [x, layout.wallHeight / 2, z],
+      [width, layout.wallHeight, depth]);
+    piece.material = view.pbr.concrete;
+    return piece;
+  };
+  const floor = view.mesh(scenery, 'box', 0x373c35,
+    [centerX, .07, centerZ], [layout.width, .14, layout.depth]);
+  floor.material = view.pbr.concrete;
+
+  wall(centerX - halfWidth, centerZ, wallThickness, layout.depth);
+  wall(centerX + halfWidth, centerZ, wallThickness, layout.depth);
+  wall(centerX, rearZ, layout.width, wallThickness);
+  const jambWidth = (layout.width - layout.doorway.width) / 2;
+  for (const side of [-1, 1]) {
+    wall(centerX + side * (layout.doorway.width / 2 + jambWidth / 2),
+      frontZ, jambWidth, wallThickness);
+    view.mesh(scenery, 'box', hazard,
+      [centerX + side * layout.doorway.width / 2, layout.doorway.height / 2, frontZ],
+      [.11, layout.doorway.height, .4]);
+  }
+  view.mesh(scenery, 'box', frame,
+    [centerX, layout.doorway.height + (layout.wallHeight - layout.doorway.height) / 2, frontZ],
+    [layout.doorway.width, layout.wallHeight - layout.doorway.height, wallThickness]);
+  view.mesh(scenery, 'box', hazard, [centerX, .13, frontZ + .32],
+    [layout.doorway.width - .18, .04, .2]);
+
+  for (const [x, z, width, depth] of [
+    [centerX, frontZ, layout.width, .24],
+    [centerX, rearZ, layout.width, .24],
+    [centerX - halfWidth, centerZ, .24, layout.depth],
+    [centerX + halfWidth, centerZ, .24, layout.depth],
+  ]) {
+    view.mesh(scenery, 'box', frame, [x, layout.wallHeight + .05, z], [width, .16, depth]);
+  }
+
+  for (const obstacle of layout.cover) {
+    const x = centerX + obstacle.x;
+    const z = centerZ + obstacle.z;
+    for (let row = 0; row < 2; row++) {
+      const crate = view.mesh(scenery, 'box', row ? 0x5a594b : 0x665d49,
+        [x, .48 + row * .72, z], [obstacle.width, .92, obstacle.depth]);
+      crate.material = view.pbr.concrete;
+      view.mesh(scenery, 'box', hazard,
+        [x, .86 + row * .72, z + obstacle.depth / 2 + .01],
+        [obstacle.width * .72, .07, .035]);
+    }
+  }
+
+  const lootX = centerX + layout.loot.x;
+  const lootZ = centerZ + layout.loot.z;
+  const cache = view.mesh(scenery, 'box', 0x485746, [lootX, .52, lootZ], [1.35, 1, 1.05]);
+  cache.material = view.pbr.concrete;
+  view.mesh(scenery, 'box', hazard, [lootX, 1.04, lootZ], [1.42, .08, 1.12]);
+  for (const offset of [-.42, .42]) {
+    view.mesh(scenery, 'box', frame, [lootX + offset, .54, lootZ + .54], [.08, .9, .06]);
+  }
+  const lootBeacon = view.mesh(scenery, 'cyl', 0x91caa0,
+    [lootX, 1.72, lootZ], [.24, .12, .24]);
+  lootBeacon.material = new THREE.MeshBasicMaterial({ color: 0x9be2ab });
+  const lootLabel = view.sign(layout.loot.label, 3.1, .48, '#dbebc5', '#17251d');
+  lootLabel.position.set(lootX, 2.55, lootZ);
+  scenery.add(lootLabel);
+
+  const entranceSign = view.sign('SUPPLY CACHE  ·  ENTER', 5.3, .64, '#efd093', '#17231f');
+  entranceSign.position.set(centerX, layout.wallHeight - .38, frontZ + .3);
+  scenery.add(entranceSign);
+  for (let i = 0; i < layout.navigation.length; i++) {
+    const point = layout.navigation[i];
+    const x = centerX + point.x;
+    const z = centerZ + point.z;
+    if (i === 0) {
+      view.mesh(scenery, 'box', hazard, [x, .17, z], [.54, .035, .14]);
+    }
+    if (i === layout.navigation.length - 1) continue;
+    const next = layout.navigation[i + 1];
+    const dx = next.x - point.x;
+    const dz = next.z - point.z;
+    const heading = Math.atan2(dx, dz);
+    const length = Math.hypot(dx, dz);
+    const path = view.mesh(scenery, 'box', 0x9ac79e,
+      [centerX + (point.x + next.x) / 2, .15, centerZ + (point.z + next.z) / 2],
+      [.11, .025, length]);
+    path.rotation.y = heading;
+    const arrowZ = centerZ + next.z;
+    for (const side of [-1, 1]) {
+      const arrow = view.mesh(scenery, 'box', 0x9ac79e,
+        [centerX + next.x, .17, arrowZ], [.09, .03, .48]);
+      arrow.rotation.y = heading + side * .7;
+    }
+  }
+  const cacheSign = view.sign('CACHE  ·  8m', 3.2, .5);
+  cacheSign.position.set(centerX + 3.5, 2.65, rearZ + .25);
+  scenery.add(cacheSign);
+}
 
 export function buildReconScene(view, district) {
   const world = new THREE.Group();
@@ -24,6 +130,8 @@ export function buildReconScene(view, district) {
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scenery.add(ground);
+
+  buildReconInterior(view, scenery);
 
   for (const side of [-1, 1]) {
     const z = side * (yardEdge + 4);

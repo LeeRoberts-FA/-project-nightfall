@@ -1,5 +1,8 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const progressionFile=path.join(__dirname,'.nightfall-combat-'+process.pid+'.json');
+process.env.NIGHTFALL_DATA_FILE=progressionFile;
 process.env.PORT='0';
 const {server,rooms,tick,handle,resolvePosition}=require('../server');
 const base=Date.now();
@@ -12,7 +15,10 @@ test('both Recruit solo operations are winnable through actual combat and award 
    if(p.points){handle(p,{type:'upgrade',key:p.upgrades.damage<5?'damage':'armor'})}
    tick(.065,now);maxWave=Math.max(maxWave,r.wave);if(p.ammo>lastAmmo)reloads++;lastAmmo=p.ammo;
   }
-  assert.equal(r.phase,'won',mission+' did not reach victory; wave '+r.wave+' hp '+p.hp);assert.equal(maxWave,mission==='raid'?4:6);assert.ok(p.kills>10);assert.ok(p.level>1);assert.ok(reloads>0);rooms.delete(r.code);
+  assert.equal(r.phase,'won',mission+' did not reach victory; wave '+r.wave+' hp '+p.hp);assert.equal(maxWave,mission==='raid'?4:6);assert.ok(p.kills>10);assert.ok(p.level>1);assert.ok(reloads>0);assert.ok(p.inventory.scrap>0,'authoritative enemy kills award salvage');
+  const returning=operative(mission+'-returning');handle(returning,{type:'create',mode:'solo',mission,profileToken:p.profileToken,inventory:{scrap:999}});
+  assert.equal(returning.inventory.scrap,p.inventory.scrap,'a redeploy reloads server inventory and ignores client-supplied counts');
+  rooms.delete(r.code);rooms.delete(returning.room);
  }
 });
 test('Blackwater Recon lets a squad explore both districts and extract after any survey order',()=>{
@@ -67,4 +73,4 @@ test('Blackwater Recon lets a squad explore both districts and extract after any
   assert.deepEqual({x:host.x,y:host.y},district.spawn);
  }finally{rooms.delete(room.code)}
 });
-test.after(()=>server.close());
+test.after(()=>{server.close();fs.rmSync(progressionFile,{force:true});fs.rmSync(progressionFile+'.tmp',{force:true})});

@@ -1,6 +1,9 @@
 node_modules/
 .env
 .DS_Store
+.nightfall-profiles.json*
+tests/.nightfall-*.json*
+tests/.progression-test-*.json*
 
 # Downloaded and hash-verified licensed 3D models, assembled during deploy
 public/models/*.glb

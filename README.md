@@ -48,3 +48,9 @@ Select **Blackwater Recon** and choose solo training or an online squad. Follow 
 Standard browser-mapped gamepads support in-mission movement, aiming, firing, reloading, class abilities and camera rotation. Press a button to wake the controller, then use the in-game rules to find your layout. On touchscreens, use the right stick to aim and hold the separate FIRE button to shoot.
 
 The server sends the versioned district layout when the mission starts or reconnects. It owns survey completion, XP and extraction. [The district manifest](server/blackwater-district.json) defines stable landmark IDs, bounds, survey areas and the conversion from game units to meters for reuse in future clients.
+
+## Persistent salvage inventory
+
+Enemy kills award server-calculated salvage: 2 scrap for common infected, 3 for runners, 5 for spitters or drones, 8 for bloaters and 100 for a boss. Scrap is included in the live HUD and mission report, and is shared across that operative's later missions. The browser keeps an opaque profile token in local storage; the server hashes it before saving the inventory.
+
+The local server stores profiles in `.nightfall-profiles.json`. Set `NIGHTFALL_DATA_FILE` to a file on a durable mounted volume in deployments; ephemeral filesystems lose progression when the service is replaced. The token is a bearer credential, not an account or recovery system, so clearing browser storage loses access to that profile. Scrap currently accumulates but cannot yet be spent or crafted.

@@ -20,6 +20,7 @@ DETAIL = "native/Content/Data/BlackwaterPreview.json"
 DISTRICT = "native/Content/Data/Blackwater.json"
 MAX_DETAIL = 128
 CAP = 6
+KIT_SIZE = 10
 DOORS = ("Paint", "Rust", "Ivory", "Steel")
 TRIM = ("Hazard", "Ivory", "Steel", "Rust")
 SHADES = ("amber", "blue", "green")
@@ -84,6 +85,10 @@ def kit(x, side, choice):
         surface(choice["trim"],[x-1.75,y-side*.10,1.35],[.22,.20,2.7]),
         surface(choice["trim"],[x+1.75,y-side*.10,1.35],[.22,.20,2.7]),
         surface(choice["trim"],[x,y-side*.10,2.78],[3.72,.20,.16]),
+        surface("Steel",[x,y-side*.13,.55],[3.1,.12,.08]),
+        surface("Steel",[x,y-side*.13,1.15],[3.1,.12,.08]),
+        surface("Steel",[x,y-side*.13,1.75],[3.1,.12,.08]),
+        surface("Hazard",[x+2.2,y-side*.18,1.55],[.42,.10,.60]),
         surface("Lamp",[x,y-side*.28,2.67],[.55,.18,.14]),
         {"kind":"light","shade":choice["light"],"location":[x,y-side*.65,2.6],"watts":180}
     ]
@@ -123,6 +128,7 @@ def commit_candidate(run, ref, parent, details, label):
 
 def gui(run):
     import bpy
+    import blf
     from mathutils import Euler
     sys.path.insert(0,str(run))
     import LiveBlackwater as live
@@ -189,7 +195,7 @@ def gui(run):
             space.shading.type = "SOLID" if cfg["solid"] else "MATERIAL"
             if not cfg["solid"]:
                 space.shading.use_scene_world = False
-                space.shading.use_scene_lights = False
+                space.shading.use_scene_lights = True
             view = space.region_3d
             view.view_perspective = "PERSP"
             view.view_location = (x,side*52.32,2.4)
@@ -197,24 +203,114 @@ def gui(run):
             view.view_distance = 19
             area.tag_redraw()
     focus(-122,-1)
+    if not list(live.viewports()):
+        raise RuntimeError("No interactive 3D viewport found")
+    hud = {"title":"NIGHTFALL | LIVE PRODUCTION","line":"Preparing the textured world",
+           "detail":"Autonomous art execution","color":(0.92,0.76,0.35,1)}
+    def draw_hud():
+        font = 0
+        blf.enable(font,blf.SHADOW)
+        blf.shadow(font,5,0,0,0,.95)
+        blf.shadow_offset(font,2,-2)
+        for y, size, text, color in (
+            (108,22,hud["title"],(.95,.95,.95,1)),
+            (78,18,hud["line"],hud["color"]),
+            (52,15,hud["detail"],(.85,.92,1,1))):
+            blf.size(font,size)
+            blf.color(font,*color)
+            blf.position(font,24,y,0)
+            blf.draw(font,text)
+        blf.disable(font,blf.SHADOW)
+    bpy.types.SpaceView3D.draw_handler_add(draw_hud,(),"WINDOW","POST_PIXEL")
+    def redraw():
+        for area,_ in live.viewports():
+            area.tag_redraw()
     def acknowledge(status,revision,error=""):
         put(run/"viewport.json",{"status":status,"revision":revision,"error":error})
     acknowledge("ready",preview.commit)
+    pending = []
+    pending_revision = ""
+    revealed = 0
+    reveal_total = 0
+    last_job = None
+    original_build = preview.build
+    def build_visible(stage,district,details):
+        # Stage a complete valid scene, but conceal only the newly generated pieces.
+        # Nothing is committed by the UI; it only acknowledges after the reveal.
+        old = read(preview.commit,DETAIL)["placements"]
+        new = details["placements"]
+        count = len(new)-len(old)
+        if count <= 0 or new[:len(old)] != old:
+            original_build(stage,district,details)
+            return
+        original_build(stage,district,{"schema":1,"placements":old})
+        for item in new[len(old):]:
+            before = set(stage.objects)
+            pos = live.location(item["location"])
+            if item["kind"]=="surface":
+                preview.box(stage,"Construction · "+item["material"],pos,item["size"],item["material"])
+            elif item["kind"]=="light":
+                preview.light(stage,"Construction · "+item["shade"],pos,item["shade"],item["watts"])
+            else:
+                preview.model(stage,item["asset"],pos,item.get("yaw",0))
+            added = set(stage.objects)-before
+            if len(added)!=1:
+                raise RuntimeError("Unexpected construction object count")
+            obj = next(iter(added))
+            obj.hide_viewport = True
+            pending.append((obj,item))
+    preview.build = build_visible
     def tick():
+        nonlocal pending_revision,revealed,reveal_total,last_job
+        target = ""
         try:
-            before = preview.commit
+            state_path = run/"status.json"
+            state = json.loads(state_path.read_text()) if state_path.exists() else {}
+            job = state.get("job")
+            if job is not None and job != last_job:
+                focus(state["x"],state["side"])
+                last_job = job
             target = head(cfg["ref"])
-            if target != before:
+            if pending and target != pending_revision:
+                for obj,_ in pending:
+                    obj.hide_viewport = False
+                pending.clear()
+            if target != preview.commit:
+                pending.clear()
                 preview.refresh()
                 if preview.commit != target:
                     raise RuntimeError("Preview revision was not accepted")
-                focus_data = json.loads((run/"focus.json").read_text())
-                focus(focus_data["x"],focus_data["side"])
-                acknowledge("ready",target)
+                pending_revision = target
+                revealed = 0
+                reveal_total = len(pending)
+                if not pending:
+                    acknowledge("ready",target)
+            if pending:
+                obj,item = pending.pop(0)
+                obj.hide_viewport = False
+                revealed += 1
+                label = item.get("material",item.get("shade",item.get("asset","detail")))
+                hud.update(line=f'{state.get("agent","Worker")} | BUILDING {revealed}/{reveal_total}',
+                           detail=f'Installed {label} · {target[:10]}',color=(.4,1,.64,1))
+                log("VISIBLE CONSTRUCTION",revealed,reveal_total,label,target)
+                if not pending:
+                    acknowledge("ready",pending_revision)
+                redraw()
+                return .85
+            phase = state.get("phase","Preparing")
+            hud.update(line=f'{state.get("agent","Coordinator")} | {phase}',
+                       detail=f'{state.get("model","Local art pipeline")} · revision {preview.commit[:10]}',
+                       color=(.92,.76,.35,1))
+            if phase=="Complete":
+                hud["color"]=(.4,1,.64,1)
+            redraw()
         except Exception as exc:
-            acknowledge("rejected",target if "target" in locals() else "",type(exc).__name__)
-        return 3.0
-    bpy.app.timers.register(tick,first_interval=3)
+            pending.clear()
+            acknowledge("rejected",target,type(exc).__name__)
+            hud.update(line="CONSTRUCTION PAUSED",detail=type(exc).__name__,color=(1,.4,.3,1))
+            redraw()
+        return 1.0
+    bpy.app.timers.register(tick,first_interval=1)
     joystick = Path("/dev/input/by-id/usb-Sony_Interactive_Entertainment_DualSense_Wireless_Controller-if03-joystick")
     if joystick.exists():
         bpy.app.timers.register(live.DualSense(joystick).poll,first_interval=.2)
@@ -278,7 +374,7 @@ def work(run, key):
             if head(ref)!=parent:
                 raise RuntimeError("External branch writer detected")
             details = read(parent,DETAIL)
-            if len(details["placements"])+6>MAX_DETAIL:
+            if len(details["placements"])+KIT_SIZE>MAX_DETAIL:
                 log("STOP: scene budget reached")
                 break
             slot = next_slot(details)
@@ -297,6 +393,8 @@ def work(run, key):
                 ", and light from "+str(SHADES)+". Existing placements: "+
                 str(len(details["placements"]))+"."
             )
+            status = {"job":i,"x":x,"side":side,"agent":role,"model":model,"phase":"Designing facade"}
+            put(run/"status.json",status)
             try:
                 log("DESIGN",role,model)
                 choice = request(model,prompt,remote)
@@ -305,6 +403,8 @@ def work(run, key):
                 if not remote:
                     continue
                 role,model = "FORGE","qwen2.5-coder:3b"
+                status.update(agent=role,model=model,phase="Local fallback")
+                put(run/"status.json",status)
                 try:
                     choice = request(model,prompt)
                 except Exception as fallback:
@@ -313,7 +413,12 @@ def work(run, key):
             if (run/"STOP").exists():
                 break
             put(run/("design-"+str(i)+".json"),choice)
-            details["placements"].extend(kit(x,side,choice))
+            additions = kit(x,side,choice)
+            if len(additions) != KIT_SIZE:
+                raise RuntimeError("Kit size mismatch")
+            details["placements"].extend(additions)
+            status["phase"] = "Constructing verified geometry"
+            put(run/"status.json",status)
             put(run/"focus.json",{"x":x,"side":side})
             candidate = commit_candidate(run,ref,parent,details,"Art: "+role+" warehouse facade "+str(x)+"/"+str(side))
             try:
@@ -324,6 +429,10 @@ def work(run, key):
                 raise
             parent = candidate
             log("AUTO INTEGRATED",role,parent,"placements",len(details["placements"]))
+            status["phase"] = "Installed and verified"
+            put(run/"status.json",status)
+            time.sleep(3)
+        put(run/"status.json",{"phase":"Complete","agent":"Coordinator","model":"Production batch ended"})
         log("BOUNDED PRODUCTION FINISHED",parent,"viewport remains open")
 
 

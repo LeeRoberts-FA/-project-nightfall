@@ -48,14 +48,27 @@ class NativeProjectTest(unittest.TestCase):
 
     def test_chunk_manifest_has_exclusive_complete_content_ownership(self):
         manifest = self.chunks
-        self.assertEqual(manifest["schema"], 1)
+        self.assertEqual(manifest["schema"], 2)
         self.assertEqual(manifest["districtId"], self.data["id"])
+        self.assertEqual(manifest["mapId"], self.data["id"])
         self.assertEqual(manifest["units"], self.data["units"])
         self.assertEqual(manifest["streamingStatus"], "manifest-only")
         self.assertEqual(manifest["activation"], {"preloadDistance": 1800})
         package_rules = manifest["packageRules"]
         self.assertEqual(package_rules["baseRoot"], "/Game/Nightfall/Maps/Chunks/")
         self.assertEqual(package_rules["dlcRoot"], "/Game/Nightfall/DLC/Blackwater/Maps/Chunks/")
+        maps = {entry["id"]: entry for entry in manifest["maps"]}
+        self.assertIn(self.data["id"], maps)
+        self.assertEqual(maps[self.data["id"]]["name"], "Blackwater Signal")
+        self.assertEqual(maps[self.data["id"]]["levelPackage"], "/Game/Nightfall/Maps/Blackwater")
+        self.assertEqual(maps[self.data["id"]]["dlcId"], "")
+        dlcs = {entry["id"]: entry for entry in manifest["dlcs"]}
+        self.assertIn("blackwater-aftershock", dlcs)
+        self.assertIn(self.data["id"], dlcs["blackwater-aftershock"]["mapIds"])
+        self.assertTrue(dlcs["blackwater-aftershock"]["packageRoot"].startswith(package_rules["dlcRoot"]))
+        self.assertTrue(dlcs["blackwater-aftershock"]["packageRoot"].endswith("/"))
+        self.assertTrue(dlcs["blackwater-aftershock"]["mapPackageRoot"].startswith("/Game/Nightfall/DLC/"))
+        self.assertTrue(dlcs["blackwater-aftershock"]["mapPackageRoot"].endswith("/"))
         self.assertTrue(manifest["persistentOwners"])
         chunks = manifest["chunks"]
         self.assertEqual(len(chunks), len(self.data["districts"]))
@@ -70,7 +83,14 @@ class NativeProjectTest(unittest.TestCase):
             if index:
                 self.assertEqual(chunks[index - 1]["endsAt"], chunk["startsAt"])
             self.assertTrue(chunk["id"] and chunk["name"])
-            package_root = package_rules["dlcRoot"] if chunk["optionalDLC"] else package_rules["baseRoot"]
+            self.assertEqual(chunk["mapId"], self.data["id"])
+            dlc_id = chunk["dlcId"]
+            if dlc_id:
+                self.assertIn(dlc_id, dlcs)
+                self.assertIn(chunk["mapId"], dlcs[dlc_id]["mapIds"])
+                package_root = dlcs[dlc_id]["packageRoot"]
+            else:
+                package_root = package_rules["baseRoot"]
             self.assertTrue(chunk["levelPackage"].startswith(package_root))
             self.assertGreater(len(chunk["levelPackage"]), len(package_root))
             self.assertNotIn("..", chunk["levelPackage"])
@@ -113,6 +133,8 @@ class NativeProjectTest(unittest.TestCase):
         self.assertEqual(owned_caches, {cache["id"] for cache in self.data["caches"]})
         self.assertEqual(owned_extractions, {self.data["extraction"]["id"]})
         self.assertEqual(owned_patrols, set(range(len(self.data["patrols"]))))
+        self.assertEqual(len(maps), len(manifest["maps"]))
+        self.assertEqual(len(dlcs), len(manifest["dlcs"]))
 
     def test_project_cooks_map_and_district_data(self):
         project = json.loads((ROOT / "ProjectNightfall.uproject").read_text(encoding="utf-8"))

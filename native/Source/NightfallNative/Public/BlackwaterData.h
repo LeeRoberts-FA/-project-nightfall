@@ -17,6 +17,23 @@ struct FBlackwaterDistrict
     double StartsAt = 0;
 };
 
+struct FBlackwaterMap
+{
+    FString Id;
+    FString Name;
+    FString LevelPackage;
+    FString DLCId;
+};
+
+struct FBlackwaterDLC
+{
+    FString Id;
+    FString Name;
+    FString PackageRoot;
+    FString MapPackageRoot;
+    TArray<FString> MapIds;
+};
+
 struct FBlackwaterPatrol
 {
     FVector Location = FVector::ZeroVector;
@@ -27,10 +44,11 @@ struct FBlackwaterChunk
 {
     FString Id;
     FString Name;
+    FString MapId;
     FString LevelPackage;
+    FString DLCId;
     double StartsAt = 0;
     double EndsAt = 0;
-    bool bOptionalDLC = false;
     TArray<FString> SiteIds;
     TArray<FString> CacheIds;
     TArray<FString> ExtractionIds;
@@ -46,6 +64,8 @@ struct FBlackwaterData
     FString BaseChunkPackageRoot;
     FString DLCChunkPackageRoot;
     TArray<FBlackwaterDistrict> Districts;
+    TArray<FBlackwaterMap> Maps;
+    TArray<FBlackwaterDLC> DLCs;
     TArray<FString> PersistentOwners;
     TArray<FBlackwaterChunk> Chunks;
     TArray<FBlackwaterSite> Sites;
@@ -55,6 +75,8 @@ struct FBlackwaterData
 
     static bool Load(FBlackwaterData& Result);
     const FBlackwaterChunk* ChunkAt(double X) const;
-    TArray<const FBlackwaterChunk*> ChunksToActivate(double X, bool bOptionalDLCInstalled) const;
+    bool IsAvailabilityValid(const TSet<FString>& InstalledDLCIds) const;
+    bool IsMapAvailable(const FString& MapId, const TSet<FString>& InstalledDLCIds) const;
+    TArray<const FBlackwaterChunk*> ChunksToActivate(double X, const TSet<FString>& InstalledDLCIds) const;
     FString DistrictAt(double X) const;
 };

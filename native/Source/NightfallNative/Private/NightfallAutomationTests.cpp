@@ -19,6 +19,20 @@ bool FNightfallBlackwaterDataTest::RunTest(const FString& Parameters)
     }
     TestEqual(TEXT("Recon has three survey sites"), Data.Sites.Num(), int32(Nightfall::Recon::SiteCount));
     TestEqual(TEXT("The east railway has a district name"), Data.DistrictAt(9240), FString(TEXT("Signal Railway")));
+    TestEqual(TEXT("The map catalog loads its base map"), Data.Maps.Num(), 1);
+    TestEqual(TEXT("The DLC catalog loads its expansion"), Data.DLCs.Num(), 1);
+    const TSet<FString> NoDLCs;
+    const TSet<FString> AftershockInstalled{TEXT("blackwater-aftershock")};
+    const TSet<FString> UnknownDLCInstalled{TEXT("unlisted-expansion")};
+    TestTrue(TEXT("An empty installed-DLC set is valid"), Data.IsAvailabilityValid(NoDLCs));
+    TestTrue(TEXT("A catalogued installed DLC is valid"), Data.IsAvailabilityValid(AftershockInstalled));
+    TestFalse(TEXT("Unknown installed DLC IDs are rejected"), Data.IsAvailabilityValid(UnknownDLCInstalled));
+    TestTrue(TEXT("The base map is available without DLC"), Data.IsMapAvailable(Data.Id, NoDLCs));
+    TestFalse(TEXT("Unknown maps are unavailable"), Data.IsMapAvailable(TEXT("missing-map"), NoDLCs));
+    FBlackwaterData DLCMap = Data;
+    DLCMap.Maps[0].DLCId = TEXT("blackwater-aftershock");
+    TestFalse(TEXT("A DLC map is unavailable until installed"), DLCMap.IsMapAvailable(Data.Id, NoDLCs));
+    TestTrue(TEXT("A DLC map is available when installed"), DLCMap.IsMapAvailable(Data.Id, AftershockInstalled));
     const FBlackwaterChunk* Railway = Data.ChunkAt(9240);
     TestNotNull(TEXT("The railway chunk owns its matching location"), Railway);
     if (Railway)
@@ -32,9 +46,9 @@ bool FNightfallBlackwaterDataTest::RunTest(const FString& Parameters)
         TestEqual(TEXT("Chunk boundaries select the next owner"), Floodworks->Id,
             FString(TEXT("east-floodworks")));
     }
-    const TArray<const FBlackwaterChunk*> MidpointCandidates = Data.ChunksToActivate(2500, false);
+    const TArray<const FBlackwaterChunk*> MidpointCandidates = Data.ChunksToActivate(2500, NoDLCs);
     TestEqual(TEXT("A chunk midpoint activates only its owner"), MidpointCandidates.Num(), 1);
-    const TArray<const FBlackwaterChunk*> BoundaryCandidates = Data.ChunksToActivate(-1000, false);
+    const TArray<const FBlackwaterChunk*> BoundaryCandidates = Data.ChunksToActivate(-1000, NoDLCs);
     TestEqual(TEXT("The preload window includes the adjacent chunk"), BoundaryCandidates.Num(), 2);
     if (BoundaryCandidates.Num() == 2)
     {
@@ -44,13 +58,17 @@ bool FNightfallBlackwaterDataTest::RunTest(const FString& Parameters)
             BoundaryCandidates[1]->Id, FString(TEXT("east-floodworks")));
     }
     FBlackwaterData WithOptionalDLC = Data;
-    WithOptionalDLC.Chunks[1].bOptionalDLC = true;
-    TestEqual(TEXT("An adjacent optional-DLC chunk is omitted when unavailable"),
-        WithOptionalDLC.ChunksToActivate(-1000, false).Num(), 1);
-    TestEqual(TEXT("An adjacent optional-DLC chunk is activated when installed"),
-        WithOptionalDLC.ChunksToActivate(-1000, true).Num(), 2);
+    WithOptionalDLC.Chunks[1].DLCId = TEXT("blackwater-aftershock");
+    WithOptionalDLC.Chunks[1].LevelPackage =
+        TEXT("/Game/Nightfall/DLC/Blackwater/Maps/Chunks/Aftershock/L_EastFloodworks");
+    TestEqual(TEXT("A DLC chunk is omitted when its DLC is unavailable"),
+        WithOptionalDLC.ChunksToActivate(-1000, NoDLCs).Num(), 1);
+    TestEqual(TEXT("A DLC chunk activates when its package is installed"),
+        WithOptionalDLC.ChunksToActivate(-1000, AftershockInstalled).Num(), 2);
+    TestEqual(TEXT("Invalid availability metadata prevents activation"),
+        Data.ChunksToActivate(-1000, UnknownDLCInstalled).Num(), 0);
     TestEqual(TEXT("Coordinates outside the world have no activation candidates"),
-        Data.ChunksToActivate(13500, false).Num(), 0);
+        Data.ChunksToActivate(13500, NoDLCs).Num(), 0);
     TestNull(TEXT("The chunk manifest rejects coordinates outside the map"), Data.ChunkAt(13500));
     Nightfall::Recon::Progress Squad;
     TestFalse(TEXT("Evacuation begins locked"), Squad.Extract());

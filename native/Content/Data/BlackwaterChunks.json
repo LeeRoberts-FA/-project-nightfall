@@ -1,6 +1,7 @@
 {
-  "schema": 1,
+  "schema": 2,
   "districtId": "blackwater-signal",
+  "mapId": "blackwater-signal",
   "units": "cm",
   "streamingStatus": "manifest-only",
   "activation": {
@@ -10,6 +11,23 @@
     "baseRoot": "/Game/Nightfall/Maps/Chunks/",
     "dlcRoot": "/Game/Nightfall/DLC/Blackwater/Maps/Chunks/"
   },
+  "maps": [
+    {
+      "id": "blackwater-signal",
+      "name": "Blackwater Signal",
+      "levelPackage": "/Game/Nightfall/Maps/Blackwater",
+      "dlcId": ""
+    }
+  ],
+  "dlcs": [
+    {
+      "id": "blackwater-aftershock",
+      "name": "Blackwater: Aftershock",
+      "packageRoot": "/Game/Nightfall/DLC/Blackwater/Maps/Chunks/Aftershock/",
+      "mapPackageRoot": "/Game/Nightfall/DLC/Blackwater/Maps/Aftershock/",
+      "mapIds": ["blackwater-signal"]
+    }
+  ],
   "persistentOwners": [
     "world-boundary",
     "main-roads",
@@ -19,10 +37,11 @@
     {
       "id": "quarantine-row",
       "name": "Quarantine Row",
+      "mapId": "blackwater-signal",
+      "dlcId": "",
       "startsAt": -13500,
       "endsAt": -900,
       "levelPackage": "/Game/Nightfall/Maps/Chunks/L_QuarantineRow",
-      "optionalDLC": false,
       "siteIds": ["triage"],
       "cacheIds": ["med-locker"],
       "extractionIds": [],
@@ -31,10 +50,11 @@
     {
       "id": "east-floodworks",
       "name": "East Floodworks",
+      "mapId": "blackwater-signal",
+      "dlcId": "",
       "startsAt": -900,
       "endsAt": 7100,
       "levelPackage": "/Game/Nightfall/Maps/Chunks/L_EastFloodworks",
-      "optionalDLC": false,
       "siteIds": ["pump"],
       "cacheIds": ["rail-locker"],
       "extractionIds": [],
@@ -43,10 +63,11 @@
     {
       "id": "signal-railway",
       "name": "Signal Railway",
+      "mapId": "blackwater-signal",
+      "dlcId": "",
       "startsAt": 7100,
       "endsAt": 13500,
       "levelPackage": "/Game/Nightfall/Maps/Chunks/L_SignalRailway",
-      "optionalDLC": false,
       "siteIds": ["relay"],
       "cacheIds": [],
       "extractionIds": ["evac"],

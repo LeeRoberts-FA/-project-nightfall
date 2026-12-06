@@ -178,6 +178,8 @@ bool FBlackwaterData::Load(FBlackwaterData& Result)
     FString ChunkSource;
     const FString ChunkFilename = FPaths::ProjectContentDir() / TEXT("Data/BlackwaterChunks.json");
     TSharedPtr<FJsonObject> ChunkManifest;
+    const TArray<TSharedPtr<FJsonValue>>* MapValues = nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* DLCValues = nullptr;
     const TArray<TSharedPtr<FJsonValue>>* ChunkValues = nullptr;
     const TArray<TSharedPtr<FJsonValue>>* PersistentOwners = nullptr;
     double ChunkSchema = 0;
@@ -189,11 +191,13 @@ bool FBlackwaterData::Load(FBlackwaterData& Result)
     const TSharedPtr<FJsonObject>* PackageRules = nullptr;
     FString BasePackageRoot;
     FString DLCPackageRoot;
+    FString ManifestMapId;
     if (!FFileHelper::LoadFileToString(ChunkSource, *ChunkFilename)
         || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(ChunkSource), ChunkManifest)
         || !ChunkManifest.IsValid()
-        || !ChunkManifest->TryGetNumberField(TEXT("schema"), ChunkSchema) || ChunkSchema != 1
+        || !ChunkManifest->TryGetNumberField(TEXT("schema"), ChunkSchema) || ChunkSchema != 2
         || !ChunkManifest->TryGetStringField(TEXT("districtId"), ChunkDistrictId) || ChunkDistrictId != Data.Id
+        || !ChunkManifest->TryGetStringField(TEXT("mapId"), ManifestMapId) || ManifestMapId != Data.Id
         || !ChunkManifest->TryGetStringField(TEXT("units"), ChunkUnits) || ChunkUnits != TEXT("cm")
         || !ChunkManifest->TryGetStringField(TEXT("streamingStatus"), StreamingStatus)
         || StreamingStatus != TEXT("manifest-only")
@@ -206,6 +210,8 @@ bool FBlackwaterData::Load(FBlackwaterData& Result)
         || BasePackageRoot != TEXT("/Game/Nightfall/Maps/Chunks/")
         || !(*PackageRules)->TryGetStringField(TEXT("dlcRoot"), DLCPackageRoot)
         || DLCPackageRoot != TEXT("/Game/Nightfall/DLC/Blackwater/Maps/Chunks/")
+        || !ChunkManifest->TryGetArrayField(TEXT("maps"), MapValues) || MapValues->IsEmpty()
+        || !ChunkManifest->TryGetArrayField(TEXT("dlcs"), DLCValues)
         || !ChunkManifest->TryGetArrayField(TEXT("persistentOwners"), PersistentOwners)
         || PersistentOwners->IsEmpty()
         || !ChunkManifest->TryGetArrayField(TEXT("chunks"), ChunkValues)
@@ -217,6 +223,105 @@ bool FBlackwaterData::Load(FBlackwaterData& Result)
     Data.ChunkPreloadDistance = PreloadDistance;
     Data.BaseChunkPackageRoot = BasePackageRoot;
     Data.DLCChunkPackageRoot = DLCPackageRoot;
+
+    TSet<FString> MapIds;
+    TSet<FString> MapPackages;
+    for (const TSharedPtr<FJsonValue>& Value : *MapValues)
+    {
+        const TSharedPtr<FJsonObject>* Entry = nullptr;
+        FBlackwaterMap& Map = Data.Maps.AddDefaulted_GetRef();
+        if (!Value->TryGetObject(Entry)
+            || !(*Entry)->TryGetStringField(TEXT("id"), Map.Id) || Map.Id.IsEmpty()
+            || MapIds.Contains(Map.Id)
+            || !(*Entry)->TryGetStringField(TEXT("name"), Map.Name) || Map.Name.IsEmpty()
+            || !(*Entry)->TryGetStringField(TEXT("levelPackage"), Map.LevelPackage)
+            || !(*Entry)->TryGetStringField(TEXT("dlcId"), Map.DLCId)
+            || !Map.LevelPackage.StartsWith(TEXT("/Game/Nightfall/"))
+            || Map.LevelPackage.Contains(TEXT("..")) || Map.LevelPackage.Contains(TEXT("\\"))
+            || Map.LevelPackage.Contains(TEXT("//"))
+            || MapPackages.Contains(Map.LevelPackage))
+        {
+            return false;
+        }
+        MapIds.Add(Map.Id);
+        MapPackages.Add(Map.LevelPackage);
+    }
+
+    TSet<FString> DLCIds;
+    TSet<FString> DLCPackageRoots;
+    TSet<FString> DLCMapPackageRoots;
+    for (const TSharedPtr<FJsonValue>& Value : *DLCValues)
+    {
+        const TSharedPtr<FJsonObject>* Entry = nullptr;
+        FBlackwaterDLC& DLC = Data.DLCs.AddDefaulted_GetRef();
+        if (!Value->TryGetObject(Entry)
+            || !(*Entry)->TryGetStringField(TEXT("id"), DLC.Id) || DLC.Id.IsEmpty()
+            || DLCIds.Contains(DLC.Id)
+            || !(*Entry)->TryGetStringField(TEXT("name"), DLC.Name) || DLC.Name.IsEmpty()
+            || !(*Entry)->TryGetStringField(TEXT("packageRoot"), DLC.PackageRoot)
+            || !(*Entry)->TryGetStringField(TEXT("mapPackageRoot"), DLC.MapPackageRoot)
+            || !DLC.PackageRoot.StartsWith(*DLCPackageRoot)
+            || DLC.PackageRoot.Len() <= DLCPackageRoot.Len()
+            || !DLC.PackageRoot.EndsWith(TEXT("/"))
+            || DLC.PackageRoot.Contains(TEXT("..")) || DLC.PackageRoot.Contains(TEXT("\\"))
+            || DLC.PackageRoot.Contains(TEXT("//"))
+            || !DLC.MapPackageRoot.StartsWith(TEXT("/Game/Nightfall/DLC/"))
+            || DLC.MapPackageRoot.Len() <= FString(TEXT("/Game/Nightfall/DLC/")).Len()
+            || !DLC.MapPackageRoot.EndsWith(TEXT("/"))
+            || DLC.MapPackageRoot.Contains(TEXT("..")) || DLC.MapPackageRoot.Contains(TEXT("\\"))
+            || DLC.MapPackageRoot.Contains(TEXT("//"))
+            || DLCPackageRoots.Contains(DLC.PackageRoot)
+            || DLCMapPackageRoots.Contains(DLC.MapPackageRoot)
+            || !ReadStringArray(**Entry, TEXT("mapIds"), DLC.MapIds)
+            || DLC.MapIds.IsEmpty())
+        {
+            return false;
+        }
+        DLCIds.Add(DLC.Id);
+        DLCPackageRoots.Add(DLC.PackageRoot);
+        DLCMapPackageRoots.Add(DLC.MapPackageRoot);
+    }
+
+    const FBlackwaterMap* CurrentMap = Data.Maps.FindByPredicate(
+        [&Data](const FBlackwaterMap& Candidate) { return Candidate.Id == Data.Id; });
+    if (!CurrentMap || !CurrentMap->DLCId.IsEmpty()
+        || CurrentMap->LevelPackage != TEXT("/Game/Nightfall/Maps/Blackwater"))
+    {
+        return false;
+    }
+    for (const FBlackwaterDLC& DLC : Data.DLCs)
+    {
+        TSet<FString> DLCMapIds;
+        for (const FString& MapId : DLC.MapIds)
+        {
+            if (!MapIds.Contains(MapId) || DLCMapIds.Contains(MapId))
+            {
+                return false;
+            }
+            DLCMapIds.Add(MapId);
+        }
+    }
+    for (const FBlackwaterMap& Map : Data.Maps)
+    {
+        if (Map.DLCId.IsEmpty())
+        {
+            if (!Map.LevelPackage.StartsWith(TEXT("/Game/Nightfall/Maps/")))
+            {
+                return false;
+            }
+        }
+        else
+        {
+            const FBlackwaterDLC* DLC = Data.DLCs.FindByPredicate(
+                [&Map](const FBlackwaterDLC& Candidate) { return Candidate.Id == Map.DLCId; });
+            if (!DLC || !DLC->MapIds.Contains(Map.Id)
+                || !Map.LevelPackage.StartsWith(*DLC->MapPackageRoot))
+            {
+                return false;
+            }
+        }
+    }
+
     TSet<FString> PersistentOwnerIds;
     for (const TSharedPtr<FJsonValue>& Value : *PersistentOwners)
     {
@@ -243,7 +348,19 @@ bool FBlackwaterData::Load(FBlackwaterData& Result)
         if (!(*ChunkValues)[Index]->TryGetObject(Entry)
             || !(*Entry)->TryGetStringField(TEXT("id"), Chunk.Id) || Chunk.Id.IsEmpty()
             || ChunkIds.Contains(Chunk.Id)
-            || !(*Entry)->TryGetStringField(TEXT("name"), Chunk.Name) || Chunk.Name.IsEmpty()
+            || !(*Entry)->TryGetStringField(TEXT("mapId"), Chunk.MapId) || Chunk.MapId != Data.Id
+            || !(*Entry)->TryGetStringField(TEXT("dlcId"), Chunk.DLCId))
+        {
+            return false;
+        }
+        const FBlackwaterDLC* ChunkDLC = Chunk.DLCId.IsEmpty() ? nullptr : Data.DLCs.FindByPredicate(
+            [&Chunk](const FBlackwaterDLC& Candidate) { return Candidate.Id == Chunk.DLCId; });
+        if ((!Chunk.DLCId.IsEmpty() && (!ChunkDLC || !ChunkDLC->MapIds.Contains(Chunk.MapId))))
+        {
+            return false;
+        }
+        const FString& ExpectedPackageRoot = ChunkDLC ? ChunkDLC->PackageRoot : Data.BaseChunkPackageRoot;
+        if (!(*Entry)->TryGetStringField(TEXT("name"), Chunk.Name) || Chunk.Name.IsEmpty()
             || !(*Entry)->TryGetNumberField(TEXT("startsAt"), Chunk.StartsAt)
             || !(*Entry)->TryGetNumberField(TEXT("endsAt"), Chunk.EndsAt)
             || !FMath::IsFinite(Chunk.StartsAt) || !FMath::IsFinite(Chunk.EndsAt)
@@ -252,10 +369,8 @@ bool FBlackwaterData::Load(FBlackwaterData& Result)
             || Chunk.EndsAt != (Index + 1 < Data.Districts.Num()
                 ? Data.Districts[Index + 1].StartsAt : HalfX)
             || !(*Entry)->TryGetStringField(TEXT("levelPackage"), Chunk.LevelPackage)
-            || !(*Entry)->TryGetBoolField(TEXT("optionalDLC"), Chunk.bOptionalDLC)
-            || !Chunk.LevelPackage.StartsWith(Chunk.bOptionalDLC ? *Data.DLCChunkPackageRoot : *Data.BaseChunkPackageRoot)
-            || Chunk.LevelPackage.Len() <= (Chunk.bOptionalDLC
-                ? Data.DLCChunkPackageRoot.Len() : Data.BaseChunkPackageRoot.Len())
+            || !Chunk.LevelPackage.StartsWith(*ExpectedPackageRoot)
+            || Chunk.LevelPackage.Len() <= ExpectedPackageRoot.Len()
             || Chunk.LevelPackage.Contains(TEXT("..")) || Chunk.LevelPackage.Contains(TEXT("\\"))
             || LevelPackages.Contains(Chunk.LevelPackage)
             || !ReadStringArray(**Entry, TEXT("siteIds"), Chunk.SiteIds)
@@ -336,11 +451,39 @@ const FBlackwaterChunk* FBlackwaterData::ChunkAt(double X) const
     return nullptr;
 }
 
-TArray<const FBlackwaterChunk*> FBlackwaterData::ChunksToActivate(double X, bool bOptionalDLCInstalled) const
+bool FBlackwaterData::IsAvailabilityValid(const TSet<FString>& InstalledDLCIds) const
+{
+    for (const FString& DLCId : InstalledDLCIds)
+    {
+        if (!DLCs.ContainsByPredicate([&DLCId](const FBlackwaterDLC& DLC) { return DLC.Id == DLCId; }))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool FBlackwaterData::IsMapAvailable(const FString& MapId, const TSet<FString>& InstalledDLCIds) const
+{
+    if (!IsAvailabilityValid(InstalledDLCIds))
+    {
+        return false;
+    }
+    const FBlackwaterMap* Map = Maps.FindByPredicate(
+        [&MapId](const FBlackwaterMap& Candidate) { return Candidate.Id == MapId; });
+    return Map && (Map->DLCId.IsEmpty() || InstalledDLCIds.Contains(Map->DLCId));
+}
+
+TArray<const FBlackwaterChunk*> FBlackwaterData::ChunksToActivate(double X,
+    const TSet<FString>& InstalledDLCIds) const
 {
     TArray<const FBlackwaterChunk*> Candidates;
+    if (!IsAvailabilityValid(InstalledDLCIds))
+    {
+        return Candidates;
+    }
     const FBlackwaterChunk* Current = ChunkAt(X);
-    if (!Current)
+    if (!Current || !IsMapAvailable(Current->MapId, InstalledDLCIds))
     {
         return Candidates;
     }
@@ -358,9 +501,10 @@ TArray<const FBlackwaterChunk*> FBlackwaterData::ChunksToActivate(double X, bool
     {
         return Candidates;
     }
-    const auto CanActivate = [bOptionalDLCInstalled](const FBlackwaterChunk& Chunk)
+    const auto CanActivate = [this, &InstalledDLCIds](const FBlackwaterChunk& Chunk)
     {
-        return bOptionalDLCInstalled || !Chunk.bOptionalDLC;
+        return IsMapAvailable(Chunk.MapId, InstalledDLCIds)
+            && (Chunk.DLCId.IsEmpty() || InstalledDLCIds.Contains(Chunk.DLCId));
     };
     if (CurrentIndex > 0 && X - Current->StartsAt < ChunkPreloadDistance
         && CanActivate(Chunks[CurrentIndex - 1]))

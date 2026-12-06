@@ -15,6 +15,15 @@ from BuildNightfall import ART, verify_art
 class NativeProjectTest(unittest.TestCase):
     def setUp(self):
         self.data = json.loads((ROOT / "Content/Data/Blackwater.json").read_text(encoding="utf-8"))
+        self.preview = json.loads((ROOT / "Content/Data/BlackwaterPreview.json").read_text(encoding="utf-8"))
+
+    def test_autonomous_preview_respects_shared_placement_limit(self):
+        live_source = (ROOT / "Tools/LiveBlackwater.py").read_text(encoding="utf-8")
+        autonomous_source = (ROOT / "Tools/AutonomousNightfall.py").read_text(encoding="utf-8")
+        self.assertEqual(self.preview["schema"], 1)
+        self.assertLessEqual(len(self.preview["placements"]), 192)
+        self.assertIn("MAX_DETAIL = 192", live_source)
+        self.assertIn("MAX_DETAIL = 192", autonomous_source)
 
     def test_three_linked_districts_and_unique_landmarks(self):
         self.assertEqual(self.data["schema"], 1)

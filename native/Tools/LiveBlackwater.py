@@ -63,6 +63,9 @@ def meters(value):
     return vector(value, (-13500, -7300, -200), (13500, 7300, 3000)) * .01
 
 
+MAX_DETAIL = 192
+
+
 def validate(district, details):
     if district["schema"] != 1 or district["id"] != "blackwater-signal":
         raise ValueError("Unexpected district schema")
@@ -75,7 +78,7 @@ def validate(district, details):
     meters(district["spawn"])
     for site in (*district["sites"], *district["caches"], district["extraction"], *district["patrols"]):
         meters(site["location"])
-    if details["schema"] != 1 or not isinstance(details["placements"], list) or len(details["placements"]) > 64:
+    if details["schema"] != 1 or not isinstance(details["placements"], list) or len(details["placements"]) > MAX_DETAIL:
         raise ValueError("Preview detail changes exceed the supported schema")
     for item in details["placements"]:
         location(item["location"])

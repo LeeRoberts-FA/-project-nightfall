@@ -21,6 +21,27 @@ test('both Recruit solo operations are winnable through actual combat and award 
   rooms.delete(r.code);rooms.delete(returning.room);
  }
 });
+test('outbreak clear bonuses are granted once by the server and persist across redeploys',()=>{
+ const player=operative('outbreak-clear');
+ handle(player,{type:'create',mode:'solo',mission:'outbreak',difficulty:'recruit'});
+ handle(player,{type:'start'});
+ const room=rooms.get(player.room),startScrap=player.inventory.scrap;
+ assert.ok(room.enemies.every(enemy=>enemy.kind==='shambler'),'wave one uses its authored server-side composition');
+ assert.ok(room.enemies.every(enemy=>!enemy.home),'authored spawns are not mistaken for recon patrol homes');
+ const before=room.enemies.map(enemy=>[enemy.x,enemy.y]);
+ tick(.065,base+65);
+ assert.ok(room.enemies.some((enemy,index)=>enemy.x!==before[index][0]||enemy.y!==before[index][1]),'infected advance toward operatives');
+ room.enemies=[];
+ tick(.065,base+130);
+ assert.equal(player.inventory.scrap,startScrap+5,'wave one grants its defined clear bonus');
+ tick(.065,base+195);
+ assert.equal(player.inventory.scrap,startScrap+5,'an empty wave cannot award the clear bonus again');
+ const returning=operative('outbreak-returning');
+ handle(returning,{type:'create',mode:'solo',mission:'outbreak',profileToken:player.profileToken});
+ assert.equal(returning.inventory.scrap,startScrap+5,'the clear reward survives a profile reload');
+ rooms.delete(room.code);
+ rooms.delete(returning.room);
+});
 test('Blackwater Recon lets a squad explore both districts and extract after any survey order',()=>{
  const {district}=require('../server/recon');
  const host=operative('recon-host'),guest=operative('recon-guest');

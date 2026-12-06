@@ -34,6 +34,7 @@ Game builds download these assets from the credited source repositories, verify 
 
 - **M4A1 assault rifle** by **nisu**, CC0 1.0: https://opengameart.org/content/m4a1-assault-rifle — the integrated GLB identifies this source in its embedded metadata. Attachments: **Quaternius**, CC0 1.0, https://poly.pizza/bundle/Ultimate-Guns-Pack-cpgUfI4t2F. Converted GLB from cktang88/3d-fps; runtime scale, grip placement and animation changes.
 - **Destroyed Ford Crown Vic** by **alexdelker**, CC BY 4.0: https://sketchfab.com/3d-models/destroyed-ford-crown-vic-1506140c97654d759cc4c60c20d1d2a8 — optimized GLB from cktang88/3d-fps, scaled and relit at runtime.
-- Infected now use the credited **BAMEN Military Soldier** rig and motion library with Nightfall material recoloring, wounds, growths and altered animation speeds. These are military infected variants, not characters downloaded from Mixamo. The old Quaternius test zombie is not rendered in this release.
+- Infected use the credited **BAMEN Military Soldier** rig and motion library with Nightfall's procedural distressed cloth, varied silhouettes, and altered animation speeds.
+- Blackwater Recon's district geometry, signs, and survey rings are original to Nightfall and reuse the credited street textures above.
 - Menu key art: generated for Project Nightfall using OpenAI image generation. It is menu artwork, not a gameplay capture. Prompt: realistic military survival horror, tactical operative in a rainy quarantined American city at blue hour, amber emergency lights, no text or logos. Asset: `public/menu-art.webp`.
 - Uniform grain, environmental labels, architectural dressing and synthesized weapon feedback: authored in Nightfall code.

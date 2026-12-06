@@ -1,10 +1,104 @@
 'use strict';
 const fs=require('node:fs');const path=require('node:path');const {chromium}=require('playwright');
+const recon=require('../server/blackwater-district.json');
 (async()=>{
 const url=process.env.NIGHTFALL_URL||'http://127.0.0.1:30281';
-const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-webgl','--no-sandbox','--disable-dev-shm-usage']});
+const browser=await chromium.launch({headless:true,executablePath:process.env.NIGHTFALL_CHROMIUM||undefined,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--no-sandbox','--disable-dev-shm-usage']});
 const failures=[],logs=[],failedRequests=[];let guestPage=null;
 async function waitNetwork(p,predicate,label){let last;for(let n=0;n<100;n++){last=await p.evaluate(()=>window.__nightfallNetworkReport());if(predicate(last))return last;if(n%20===0)console.log('NIGHTFALL_NETWORK_WAIT:'+label+':'+JSON.stringify(last));await new Promise(resolve=>setTimeout(resolve,100))}throw Error(label+': '+JSON.stringify(last))}
+
+async function verifyRecon(page){
+  await page.bringToFront();
+  await page.evaluate(()=>{
+    const pad={index:0,connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+    window.qaController={pad,target:null};
+    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>{
+      const target=window.qaController.target;
+      const report=window.__nightfallNetworkReport();
+      const player=report.players.find(p=>p.id===report.playerId);
+      if(target&&player){
+        const dx=target.x-player.x,dy=target.y-player.y,length=Math.hypot(dx,dy);
+        [pad.axes[0],pad.axes[1]]=length>22?[dx/length,dy/length]:[0,0];
+      }
+      return [pad];
+    }});
+  });
+  await page.setViewportSize({width:1280,height:800});
+  await page.locator('[data-class="scout"]').click();
+  await page.locator('[data-mission="recon"]').click();
+  await page.locator('#solo').click();
+  await page.locator('#reconObjective').waitFor({state:'visible'});
+  if(await page.locator('#damageVignette').evaluate(el=>el.classList.contains('hit')))throw Error('Recon spawn inherited damage feedback from the previous match');
+  const toast=page.locator('#toast');
+  if(await toast.isVisible()&&/connection lost/.test(await toast.textContent()))throw Error('Recon spawn inherited a disconnect notice from the previous match');
+  for(const [width,height] of [[390,844],[844,390]]){
+    await page.setViewportSize({width,height});
+    const waypoint=await page.locator('#reconObjective').boundingBox();
+    if(!waypoint||waypoint.x<0||waypoint.y<0||waypoint.x+waypoint.width>width||waypoint.y+waypoint.height>height){
+      throw Error('Recon waypoint outside '+width+' × '+height+' viewport');
+    }
+    for(const id of ['cameraRight','moveStick','aimStick','fireMobile','reloadButton']){
+      const control=await page.locator('#'+id).boundingBox();
+      if(control&&waypoint.x<control.x+control.width&&control.x<waypoint.x+waypoint.width&&
+        waypoint.y<control.y+control.height&&control.y<waypoint.y+waypoint.height){
+        throw Error('Recon waypoint overlaps '+id+' at '+width+' × '+height);
+      }
+    }
+    if(width===390)await page.screenshot({path:'test-results/recon-mobile.jpg',type:'jpeg',quality:80,timeout:20000});
+  }
+  await page.setViewportSize({width:1280,height:800});
+  const local=report=>report.players.find(p=>p.id===report.playerId);
+  const initial=local(await waitNetwork(page,report=>!!local(report),'recon deployment'));
+  await page.waitForTimeout(250);
+  await page.evaluate(()=>{window.qaController.pad.axes[3]=1});
+  const aimed=local(await waitNetwork(page,report=>Math.abs(local(report)?.angle-Math.PI/2)<.05,'controller aim'));
+  if(aimed.ammo!==initial.ammo)throw Error('Controller aiming consumed ammunition');
+  const button=(index,value)=>page.evaluate(([index,value])=>{window.qaController.pad.buttons[index].value=value},[index,value]);
+  await button(7,1);
+  await waitNetwork(page,report=>local(report)?.ammo<initial.ammo,'controller trigger fires');
+  await button(7,0);
+  await page.evaluate(()=>{window.qaController.pad.axes[3]=0});
+  await button(2,1);
+  await waitNetwork(page,report=>local(report)?.ammo===30,'controller reload');
+  await button(2,0);
+  await page.evaluate(()=>{window.qaController.pad.axes[2]=1});
+  await waitNetwork(page,report=>Math.abs(local(report)?.angle)<.05,'controller directs Scout ability');
+  await button(0,1);
+  await waitNetwork(page,report=>local(report)?.x>initial.x+140,'controller activates Scout dash');
+  await button(0,0);
+  await page.evaluate(()=>{window.qaController.pad.axes[2]=0});
+  await button(5,1);
+  await page.waitForFunction(()=>Math.abs(window.__nightfallVisualReport().cameraYaw-Math.PI/4)<.01);
+  await button(5,0);
+  await button(4,1);
+  await page.waitForFunction(()=>Math.abs(window.__nightfallVisualReport().cameraYaw)<.01);
+  await button(4,0);
+
+  async function driveTo(target){
+    await page.evaluate(next=>{window.qaController.target=next},target);
+    await waitNetwork(page,report=>{
+      const player=local(report);
+      return player&&Math.hypot(player.x-target.x,player.y-target.y)<30;
+    },'controller drives to '+target.name);
+  }
+  const [triage,pump,relay]=recon.sites;
+  await driveTo(triage);
+  await driveTo({x:1970,y:650,name:'district crossing'});
+  await driveTo({x:pump.x,y:1005,name:'pump station approach'});
+  if(!/East Industrial Yard/i.test(await page.locator('#reconDistrict').textContent()))throw Error('District did not change across the old arena boundary');
+  if(!/Flood Pump Station/.test(await page.locator('#reconDestination').textContent()))throw Error('Waypoint did not lead to the next survey');
+  const yard=await page.evaluate(()=>window.__nightfallVisualReport());
+  if(yard.renderer!=='active'||yard.drawCalls>450)throw Error('Recon WebGL draw-call budget exceeded: '+yard.drawCalls);
+  await page.screenshot({path:'test-results/recon-industrial-yard.jpg',type:'jpeg',quality:85,timeout:20000});
+  await driveTo(pump);
+  await driveTo(relay);
+  await waitNetwork(page,report=>report.surveyed?.length===3,'all three sites surveyed');
+  await page.evaluate(target=>{window.qaController.target=target},recon.extraction);
+  await waitNetwork(page,report=>report.phase==='result','controller reaches evacuation');
+  if(!(await page.locator('#resultDesc').textContent()).includes('extracted'))throw Error('Recon extraction outcome text missing');
+  await page.screenshot({path:'test-results/recon-extracted.jpg',type:'jpeg',quality:80,timeout:20000});
+  console.log('NIGHTFALL_RECON_BROWSER: controller movement, aim, trigger, reload, class ability and camera verified through full recon extraction; yard draw calls='+yard.drawCalls);
+}
 
 const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
 const page=await context.newPage();
@@ -16,7 +110,7 @@ const response=await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000})
 if(response?.status()!==200)throw Error('Homepage HTTP status: '+response?.status());
 await page.waitForFunction(()=>document.querySelector('#status')?.textContent?.includes('ONLINE'),{timeout:25000});
 await page.waitForFunction(()=>document.querySelector('#renderStatus')?.dataset.ready==='true',null,{timeout:60000});
-const options=await page.locator('.mode-option').count();if(options!==2)throw Error('Missing outbreak/raid game modes');
+const options=await page.locator('.mode-option').count();if(options!==3)throw Error('Missing recon, outbreak, or raid game mode');
 await page.locator('[data-mission="outbreak"]').click();
 await page.locator('[data-difficulty="recruit"]').click();
 await page.locator('#solo').click();
@@ -84,6 +178,8 @@ await touch('touchStart',102,ax,ay);await touch('touchMove',102,ax+aimStick.widt
 await page.waitForTimeout(200);
 const aiming=await page.evaluate(()=>window.__nightfallControlsReport());
 if(!aiming.aim.active||aiming.aim.x<.35)throw Error('Native right-joystick aim touch did not register: '+JSON.stringify(aiming));
+const ammoWhileAiming=await page.evaluate(()=>window.__nightfallNetworkReport().players.find(p=>p.id===window.__nightfallNetworkReport().playerId)?.ammo);
+if(ammoWhileAiming!==ammoLater)throw Error('Dragging the right stick fired a round without pressing FIRE');
 await touch('touchEnd',102,ax,ay);
 const button=await page.locator('#fireMobile').boundingBox();
 await touch('touchStart',103,button.x+button.width*.5,button.y+button.height*.5);
@@ -133,6 +229,10 @@ await page.keyboard.down(key);try{await waitNetwork(guest,report=>report.players
 await guest.bringToFront();await guest.screenshot({path:'test-results/coop-guest.jpg',type:'jpeg',quality:80});
 console.log('NIGHTFALL_COOP_BROWSER: guest followed shareable invite link, auto-filled room code, joined, deployed and replicated host movement');
 await guestContext.close();
+guestPage=null;
+await page.bringToFront();
+await page.locator('#exitGame').click();
+await verifyRecon(page);
 if(failures.length)throw Error('Browser JS exceptions: '+failures.join('; '));
 if(logs.some(x=>/asset failed|3d frame error|3d initialization|failed to load resource|module/i.test(x)))throw Error('3D renderer/asset load error: '+logs.join('; '));
 }catch(error){

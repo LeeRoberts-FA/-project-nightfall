@@ -7,11 +7,11 @@
 Multiplayer co-op action RPG shooter for Handshake AI's **Create a Multiplayer Game** challenge.
 
 ## Gameplay
-- 2–4 players connect from separate devices using a six-character squad code or invitation link.
+- Play solo or connect 2–4 players from separate devices using a six-character squad code or invitation link.
 - Choose Assault, Medic, Heavy, or Scout.
-- Survive three enemy waves and defeat the Warden Titan boss.
+- Defeat the Warden Titan in Titan Raid, contain the Harvester in Blackwater Outbreak, or survey and extract in Blackwater Recon.
 - Earn XP to level up and spend points on Damage, Armor, and Mobility upgrades.
-- Win by defeating the boss; lose if the squad is eliminated and reinforcements run out.
+- The squad loses if everyone is down and reinforcements run out.
 
 Controls and complete rules must be available **in the game**, before the squad deploys. Desktop: WASD, mouse, E for class ability, U for upgrades. Mobile: two virtual joysticks and touch buttons.
 
@@ -40,3 +40,11 @@ Run `npm test` to execute WebSocket protocol / multiplayer checks and the live m
 Keeps the authoritative Node/WebSocket game and both operations. Adds a stable camera independent of targeting, standing-pose-normalized BAMEN rigged characters, material-based infected variants, a credited M4A1 and destroyed-car model, PBR street surfaces, architectural dressing, rain, shadows, health feedback, boss phases, explicit aim assist, 30-round magazines, automatic/manual reload, synthesized optional gunfire, in-game exit and correct mission result text. Menu key art is separate from gameplay rendering.
 
 `npm test` now runs full Recruit missions against the same authoritative combat tick, collision checks and independent WebSocket movement/ammunition replication. CI captures mobile and desktop combat, checks actual animated bounds and movement, and saves screenshots. These checks do not replace the final Handshake test with two real people on separate physical devices.
+
+## Blackwater Recon
+
+Select **Blackwater Recon** and choose solo training or an online squad. Follow the waypoint through Quarantine Street and the East Industrial Yard. Walk into the three survey rings in any order. Every survey grants XP to the squad, and the first living operative to reach the evacuation pad after all three surveys extracts the team.
+
+Standard browser-mapped gamepads support in-mission movement, aiming, firing, reloading, class abilities and camera rotation. Press a button to wake the controller, then use the in-game rules to find your layout. On touchscreens, use the right stick to aim and hold the separate FIRE button to shoot.
+
+The server sends the versioned district layout when the mission starts or reconnects. It owns survey completion, XP and extraction. [The district manifest](server/blackwater-district.json) defines stable landmark IDs, bounds, survey areas and the conversion from game units to meters for reuse in future clients.

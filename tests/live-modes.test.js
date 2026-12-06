@@ -2,6 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process');
 const net=require('node:net'),http=require('node:http');
+const fs=require('node:fs'),path=require('node:path');
 async function waitFor(url){for(let i=0;i<60;i++){try{const r=await fetch(url);if(r.ok)return}catch{}await new Promise(r=>setTimeout(r,100))}throw Error('server not ready')}
 function client(port){return new Promise((resolve,reject)=>{const key=Buffer.from('nightfall-'+Math.random()).toString('base64'),s=net.connect(port);let first=true,buf=Buffer.alloc(0),listeners=[],pending=[];s.on('error',reject);s.on('connect',()=>s.write('GET /ws HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: '+key+'\r\n\r\n'));s.on('data',b=>{buf=Buffer.concat([buf,b]);if(first){let i=buf.indexOf('\r\n\r\n');if(i<0)return;assert.match(buf.slice(0,i).toString(),/101 Switching Protocols/);buf=buf.subarray(i+4);first=false;resolve({send:msg=>{const p=Buffer.from(JSON.stringify(msg)),mask=Buffer.from([13,29,41,7]),head=p.length<126?Buffer.from([0x81,0x80|p.length]):Buffer.from([0x81,0xfe,p.length>>8,p.length&255]);const body=Buffer.from(p);for(let i=0;i<body.length;i++)body[i]^=mask[i%4];s.write(Buffer.concat([head,mask,body]))},next:(type,timeout=6000)=>new Promise((ok,fail)=>{const ix=pending.findIndex(m=>m.type===type||type==='*');if(ix>=0){ok(pending.splice(ix,1)[0]);return}const t=setTimeout(()=>fail(new Error('Timeout awaiting '+type)),timeout);listeners.push(m=>{if(m.type===type||type==='*'){clearTimeout(t);ok(m);return true}return false})}),close:()=>s.destroy()})}while(buf.length>=2){let len=buf[1]&127,off=2;if(len===126){if(buf.length<4)break;len=buf.readUInt16BE(2);off=4}if(buf.length<off+len)break;const m=JSON.parse(buf.subarray(off,off+len).toString());buf=buf.subarray(off+len);let handled=false;for(let i=listeners.length-1;i>=0;i--)if(listeners[i](m)){listeners.splice(i,1);handled=true;break}if(!handled)pending.push(m)}})})}
 test('actual server: solo outbreak and co-op raid with difficulty synchronization',async()=>{
@@ -94,6 +95,38 @@ test('recon survey progress reaches both WebSocket clients and survives a reconn
   assert.equal(player.xp,60);
   assert.ok(player.x>district.spawn.x+400);
  }finally{for(const socket of sockets)socket.close();proc.kill()}
+});
+
+test('mission completion is server-authoritative and persisted profile progress is returned on redeployment',async()=>{
+ const port=28700+Math.floor(Math.random()*500),dataFile=path.join(__dirname,`.mission-server-${process.pid}.json`),profileToken='a'.repeat(64);
+ const proc=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:String(port),NIGHTFALL_DATA_FILE:dataFile}}),sockets=[];
+ try{
+  await waitFor('http://127.0.0.1:'+port+'/health');
+  const operative=await client(port);sockets.push(operative);
+  let welcome=operative.next('welcome');
+  operative.send({type:'create',mode:'solo',mission:'recon',profileToken});
+  const identity=await welcome;
+  assert.deepEqual(identity.missionProgress,{completedMissions:[],safehouseUnlocked:false,safehouse:null});
+  await operative.next('room');
+  operative.send({type:'start'});
+  await operative.next('started');
+
+  operative.send({type:'missionComplete',mission:'recon',safehouse:'blackwater-safehouse'});
+  operative.send({type:'start',mission:'raid'});
+  const active=(await operative.next('snapshot')).state;
+  assert.equal(active.mission,'recon','clients cannot change the active server-owned operation');
+  operative.send({type:'leave'});
+  welcome=operative.next('welcome');
+  operative.send({type:'create',mode:'solo',mission:'raid',profileToken});
+  const redeployed=await welcome;
+  assert.deepEqual(redeployed.missionProgress,{completedMissions:[],safehouseUnlocked:false,safehouse:null},
+    'client-submitted completion claims do not unlock persistent mission progress');
+ }finally{
+  for(const socket of sockets)socket.close();
+  proc.kill();
+  fs.rmSync(dataFile,{force:true});
+  fs.rmSync(dataFile+'.tmp',{force:true});
+ }
 });
 
 test('HTTP security baseline applies across successful and error responses', async()=>{

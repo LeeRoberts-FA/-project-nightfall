@@ -8,18 +8,33 @@ const PROFILE_TOKEN = /^[a-f0-9]{64}$/;
 const MAX_SCRAP = 2_147_483_647;
 const ARMOR_PLATING_COST = 50;
 const RIFLE_TUNING_COST = 100;
+const MISSIONS = new Set(['raid', 'outbreak', 'recon']);
+
+function missionProgress(profile) {
+  const completedMissions = [...profile.completedMissions];
+  const safehouseUnlocked = completedMissions.includes('recon');
+  return {
+    completedMissions,
+    safehouseUnlocked,
+    safehouse: safehouseUnlocked ? 'blackwater-safehouse' : null,
+  };
+}
 
 function createProgressionStore(filePath) {
   let profiles = {};
   try {
     const saved = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    if (saved?.version === 1 && saved.profiles && typeof saved.profiles === 'object') {
+    if ([1, 2].includes(saved?.version) && saved.profiles && typeof saved.profiles === 'object') {
       profiles = Object.fromEntries(Object.entries(saved.profiles)
         .filter(([id, profile]) => /^[a-f0-9]{64}$/.test(id) && profile && Number.isSafeInteger(profile.scrap))
         .map(([id, profile]) => [id, {
           scrap: Math.max(0, Math.min(MAX_SCRAP, profile.scrap)),
           armorPlating: profile.armorPlating === true,
           rifleDamage: profile.rifleDamage === true,
+          completedMissions: [...new Set(
+            (Array.isArray(profile.completedMissions) ? profile.completedMissions : [])
+              .filter(mission => MISSIONS.has(mission)),
+          )],
         }]));
     }
   } catch (error) {
@@ -32,7 +47,7 @@ function createProgressionStore(filePath) {
 
   function ensureProfile(token) {
     const id = profileId(token);
-    if (!profiles[id]) profiles[id] = { scrap: 0, armorPlating: false, rifleDamage: false };
+    if (!profiles[id]) profiles[id] = { scrap: 0, armorPlating: false, rifleDamage: false, completedMissions: [] };
     return profiles[id];
   }
 
@@ -41,7 +56,7 @@ function createProgressionStore(filePath) {
     fs.mkdirSync(directory, { recursive: true });
     const temporaryPath = filePath + '.tmp';
     try {
-      fs.writeFileSync(temporaryPath, JSON.stringify({ version: 1, profiles }));
+      fs.writeFileSync(temporaryPath, JSON.stringify({ version: 2, profiles }));
       fs.renameSync(temporaryPath, filePath);
     } finally {
       try { fs.rmSync(temporaryPath, { force: true }); } catch {}
@@ -58,7 +73,23 @@ function createProgressionStore(filePath) {
         token,
         inventory: { scrap: profile.scrap },
         equipment: { armorPlating: profile.armorPlating, rifleDamage: profile.rifleDamage },
+        missionProgress: missionProgress(profile),
       };
+    },
+    completeMission(token, mission) {
+      if (typeof token !== 'string' || !PROFILE_TOKEN.test(token)) throw new TypeError('Invalid operative profile token');
+      if (!MISSIONS.has(mission)) throw new RangeError('Unknown mission');
+      const profile = ensureProfile(token);
+      if (profile.completedMissions.includes(mission)) return missionProgress(profile);
+
+      profile.completedMissions.push(mission);
+      try {
+        persist();
+      } catch (error) {
+        profile.completedMissions.pop();
+        throw error;
+      }
+      return missionProgress(profile);
     },
     grantScrap(token, amount) {
       if (typeof token !== 'string' || !PROFILE_TOKEN.test(token)) throw new TypeError('Invalid operative profile token');

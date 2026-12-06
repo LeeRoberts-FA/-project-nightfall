@@ -1,5 +1,5 @@
 {
-  "schema": 2,
+  "schema": 3,
   "districtId": "blackwater-signal",
   "mapId": "blackwater-signal",
   "units": "cm",
@@ -45,7 +45,13 @@
       "siteIds": ["triage"],
       "cacheIds": ["med-locker"],
       "extractionIds": [],
-      "patrolIndices": [0, 1, 7, 8, 12]
+      "patrolIndices": [
+        0,
+        1,
+        7,
+        8,
+        12
+      ]
     },
     {
       "id": "east-floodworks",
@@ -58,7 +64,13 @@
       "siteIds": ["pump"],
       "cacheIds": ["rail-locker"],
       "extractionIds": [],
-      "patrolIndices": [2, 3, 4, 9, 13]
+      "patrolIndices": [
+        2,
+        3,
+        4,
+        9,
+        13
+      ]
     },
     {
       "id": "signal-railway",
@@ -71,7 +83,141 @@
       "siteIds": ["relay"],
       "cacheIds": [],
       "extractionIds": ["evac"],
-      "patrolIndices": [5, 6, 10, 11]
+      "patrolIndices": [
+        5,
+        6,
+        10,
+        11
+      ]
+    }
+  ],
+  "provinces": [
+    {
+      "id": "blackwater-province",
+      "name": "Blackwater Province",
+      "mapId": "blackwater-signal",
+      "boundary": {
+        "min": [
+          -13500,
+          -7300
+        ],
+        "max": [
+          13500,
+          7300
+        ]
+      },
+      "availability": {
+        "initiallyAvailable": true,
+        "requiredDlcIds": []
+      },
+      "biomes": [
+        {
+          "id": "quarantine-urban",
+          "name": "Quarantine Row",
+          "type": "urban",
+          "boundary": {
+            "min": [
+              -13500,
+              -7300
+            ],
+            "max": [
+              -900,
+              7300
+            ]
+          },
+          "tags": [
+            "urban",
+            "quarantine",
+            "residential"
+          ]
+        },
+        {
+          "id": "floodworks-industrial",
+          "name": "East Floodworks",
+          "type": "industrial-wetland",
+          "boundary": {
+            "min": [
+              -900,
+              -7300
+            ],
+            "max": [
+              7100,
+              7300
+            ]
+          },
+          "tags": [
+            "industrial",
+            "flooded",
+            "pumpworks"
+          ]
+        },
+        {
+          "id": "railway-yard",
+          "name": "Signal Railway",
+          "type": "rail-yard",
+          "boundary": {
+            "min": [
+              7100,
+              -7300
+            ],
+            "max": [
+              13500,
+              7300
+            ]
+          },
+          "tags": [
+            "rail",
+            "industrial",
+            "signal"
+          ]
+        }
+      ],
+      "spawnClusters": [
+        {
+          "id": "west-shelter",
+          "name": "West Shelter",
+          "radius": 650,
+          "spawns": [
+            [
+              -11100,
+              -350,
+              20
+            ],
+            [
+              -10920,
+              -520,
+              20
+            ]
+          ],
+          "availability": {
+            "initiallyAvailable": true,
+            "requiredDlcIds": []
+          }
+        },
+        {
+          "id": "aftershock-overlook",
+          "name": "Aftershock Overlook",
+          "radius": 500,
+          "spawns": [
+            [
+              2450,
+              -1260,
+              20
+            ],
+            [
+              2680,
+              -1410,
+              20
+            ]
+          ],
+          "availability": {
+            "initiallyAvailable": true,
+            "requiredDlcIds": [
+              "blackwater-aftershock"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

@@ -48,7 +48,7 @@ class NativeProjectTest(unittest.TestCase):
 
     def test_chunk_manifest_has_exclusive_complete_content_ownership(self):
         manifest = self.chunks
-        self.assertEqual(manifest["schema"], 2)
+        self.assertEqual(manifest["schema"], 3)
         self.assertEqual(manifest["districtId"], self.data["id"])
         self.assertEqual(manifest["mapId"], self.data["id"])
         self.assertEqual(manifest["units"], self.data["units"])
@@ -135,6 +135,52 @@ class NativeProjectTest(unittest.TestCase):
         self.assertEqual(owned_patrols, set(range(len(self.data["patrols"]))))
         self.assertEqual(len(maps), len(manifest["maps"]))
         self.assertEqual(len(dlcs), len(manifest["dlcs"]))
+
+    def test_expandable_province_manifest_tracks_bounds_biomes_spawns_and_availability(self):
+        manifest = self.chunks
+        maps = {entry["id"] for entry in manifest["maps"]}
+        dlcs = {entry["id"] for entry in manifest["dlcs"]}
+        provinces = manifest["provinces"]
+        self.assertEqual(len(provinces), len(maps))
+        self.assertEqual({province["mapId"] for province in provinces}, maps)
+        self.assertEqual(len({province["id"] for province in provinces}), len(provinces))
+
+        for province in provinces:
+            boundary = province["boundary"]
+            minimum, maximum = boundary["min"], boundary["max"]
+            self.assertEqual(len(minimum), 2)
+            self.assertEqual(len(maximum), 2)
+            self.assertTrue(all(low < high for low, high in zip(minimum, maximum)))
+            self.assertIsInstance(province["availability"]["initiallyAvailable"], bool)
+            self.assertTrue(set(province["availability"]["requiredDlcIds"]).issubset(dlcs))
+            self.assertTrue(province["biomes"])
+            biome_ids = [biome["id"] for biome in province["biomes"]]
+            self.assertEqual(len(biome_ids), len(set(biome_ids)))
+            for biome in province["biomes"]:
+                self.assertTrue(biome["name"] and biome["type"] and biome["tags"])
+                self.assertTrue(all(tag for tag in biome["tags"]))
+                bmin, bmax = biome["boundary"]["min"], biome["boundary"]["max"]
+                self.assertTrue(all(low <= b_low < b_high <= high for low, b_low, b_high, high
+                                    in zip(minimum, bmin, bmax, maximum)))
+            self.assertTrue(province["spawnClusters"])
+            cluster_ids = [cluster["id"] for cluster in province["spawnClusters"]]
+            self.assertEqual(len(cluster_ids), len(set(cluster_ids)))
+            for cluster in province["spawnClusters"]:
+                self.assertGreater(cluster["radius"], 0)
+                self.assertTrue(cluster["spawns"])
+                self.assertTrue(set(cluster["availability"]["requiredDlcIds"]).issubset(dlcs))
+                for x, y, z in cluster["spawns"]:
+                    self.assertTrue(minimum[0] <= x < maximum[0])
+                    self.assertTrue(minimum[1] <= y < maximum[1])
+                    self.assertGreaterEqual(z, 0)
+
+        blackwater = next(item for item in provinces if item["mapId"] == self.data["id"])
+        self.assertEqual(blackwater["boundary"], {"min": [-13500, -7300], "max": [13500, 7300]})
+        self.assertEqual([biome["id"] for biome in blackwater["biomes"]],
+                         ["quarantine-urban", "floodworks-industrial", "railway-yard"])
+        optional_spawn = next(cluster for cluster in blackwater["spawnClusters"]
+                              if cluster["id"] == "aftershock-overlook")
+        self.assertEqual(optional_spawn["availability"]["requiredDlcIds"], ["blackwater-aftershock"])
 
     def test_project_cooks_map_and_district_data(self):
         project = json.loads((ROOT / "ProjectNightfall.uproject").read_text(encoding="utf-8"))

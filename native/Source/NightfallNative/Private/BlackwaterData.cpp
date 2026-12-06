@@ -88,6 +88,40 @@ bool ReadIntArray(const FJsonObject& Object, const TCHAR* Key, TArray<int32>& Va
     }
     return true;
 }
+
+bool ReadBoundary(const FJsonObject& Object, FBlackwaterBoundary& Boundary)
+{
+    const TArray<TSharedPtr<FJsonValue>>* Min = nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* Max = nullptr;
+    return Object.TryGetArrayField(TEXT("min"), Min) && Min->Num() == 2
+        && Object.TryGetArrayField(TEXT("max"), Max) && Max->Num() == 2
+        && (*Min)[0]->TryGetNumber(Boundary.Min.X) && (*Min)[1]->TryGetNumber(Boundary.Min.Y)
+        && (*Max)[0]->TryGetNumber(Boundary.Max.X) && (*Max)[1]->TryGetNumber(Boundary.Max.Y)
+        && FMath::IsFinite(Boundary.Min.X) && FMath::IsFinite(Boundary.Min.Y)
+        && FMath::IsFinite(Boundary.Max.X) && FMath::IsFinite(Boundary.Max.Y)
+        && Boundary.Max.X > Boundary.Min.X && Boundary.Max.Y > Boundary.Min.Y;
+}
+
+bool ReadAvailability(const FJsonObject& Object, FBlackwaterAvailability& Availability)
+{
+    const TSharedPtr<FJsonObject>* Entry = nullptr;
+    if (!Object.TryGetObjectField(TEXT("availability"), Entry)
+        || !(*Entry)->TryGetBoolField(TEXT("initiallyAvailable"), Availability.bInitiallyAvailable)
+        || !ReadStringArray(**Entry, TEXT("requiredDlcIds"), Availability.RequiredDLCIds))
+    {
+        return false;
+    }
+    TSet<FString> UniqueIds;
+    for (const FString& Id : Availability.RequiredDLCIds)
+    {
+        if (UniqueIds.Contains(Id))
+        {
+            return false;
+        }
+        UniqueIds.Add(Id);
+    }
+    return true;
+}
 }
 
 bool FBlackwaterData::Load(FBlackwaterData& Result)
@@ -195,7 +229,7 @@ bool FBlackwaterData::Load(FBlackwaterData& Result)
     if (!FFileHelper::LoadFileToString(ChunkSource, *ChunkFilename)
         || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(ChunkSource), ChunkManifest)
         || !ChunkManifest.IsValid()
-        || !ChunkManifest->TryGetNumberField(TEXT("schema"), ChunkSchema) || ChunkSchema != 2
+        || !ChunkManifest->TryGetNumberField(TEXT("schema"), ChunkSchema) || ChunkSchema != 3
         || !ChunkManifest->TryGetStringField(TEXT("districtId"), ChunkDistrictId) || ChunkDistrictId != Data.Id
         || !ChunkManifest->TryGetStringField(TEXT("mapId"), ManifestMapId) || ManifestMapId != Data.Id
         || !ChunkManifest->TryGetStringField(TEXT("units"), ChunkUnits) || ChunkUnits != TEXT("cm")
@@ -320,6 +354,142 @@ bool FBlackwaterData::Load(FBlackwaterData& Result)
                 return false;
             }
         }
+    }
+
+    const TArray<TSharedPtr<FJsonValue>>* ProvinceValues = nullptr;
+    if (!ChunkManifest->TryGetArrayField(TEXT("provinces"), ProvinceValues)
+        || ProvinceValues->Num() != Data.Maps.Num())
+    {
+        return false;
+    }
+    TSet<FString> ProvinceIds;
+    TSet<FString> ProvinceMapIds;
+    const auto ValidateAvailability = [&Data](const FBlackwaterAvailability& Availability)
+    {
+        for (const FString& RequiredDLCId : Availability.RequiredDLCIds)
+        {
+            if (!Data.DLCs.ContainsByPredicate([&RequiredDLCId](const FBlackwaterDLC& DLC)
+                { return DLC.Id == RequiredDLCId; }))
+            {
+                return false;
+            }
+        }
+        return true;
+    };
+    for (const TSharedPtr<FJsonValue>& Value : *ProvinceValues)
+    {
+        const TSharedPtr<FJsonObject>* Entry = nullptr;
+        FBlackwaterProvince& Province = Data.Provinces.AddDefaulted_GetRef();
+        const TSharedPtr<FJsonObject>* Boundary = nullptr;
+        const TArray<TSharedPtr<FJsonValue>>* BiomeValues = nullptr;
+        const TArray<TSharedPtr<FJsonValue>>* SpawnValues = nullptr;
+        if (!Value->TryGetObject(Entry)
+            || !(*Entry)->TryGetStringField(TEXT("id"), Province.Id) || Province.Id.IsEmpty()
+            || ProvinceIds.Contains(Province.Id)
+            || !(*Entry)->TryGetStringField(TEXT("name"), Province.Name) || Province.Name.IsEmpty()
+            || !(*Entry)->TryGetStringField(TEXT("mapId"), Province.MapId) || !MapIds.Contains(Province.MapId)
+            || ProvinceMapIds.Contains(Province.MapId)
+            || !(*Entry)->TryGetObjectField(TEXT("boundary"), Boundary)
+            || !ReadBoundary(**Boundary, Province.Boundary)
+            || !ReadAvailability(**Entry, Province.Availability)
+            || !ValidateAvailability(Province.Availability)
+            || !(*Entry)->TryGetArrayField(TEXT("biomes"), BiomeValues) || BiomeValues->IsEmpty()
+            || !(*Entry)->TryGetArrayField(TEXT("spawnClusters"), SpawnValues) || SpawnValues->IsEmpty())
+        {
+            return false;
+        }
+        ProvinceIds.Add(Province.Id);
+        ProvinceMapIds.Add(Province.MapId);
+
+        TSet<FString> BiomeIds;
+        for (const TSharedPtr<FJsonValue>& BiomeValue : *BiomeValues)
+        {
+            const TSharedPtr<FJsonObject>* BiomeEntry = nullptr;
+            FBlackwaterBiome& Biome = Province.Biomes.AddDefaulted_GetRef();
+            const TSharedPtr<FJsonObject>* BiomeBoundary = nullptr;
+            if (!BiomeValue->TryGetObject(BiomeEntry)
+                || !(*BiomeEntry)->TryGetStringField(TEXT("id"), Biome.Id) || Biome.Id.IsEmpty()
+                || BiomeIds.Contains(Biome.Id)
+                || !(*BiomeEntry)->TryGetStringField(TEXT("name"), Biome.Name) || Biome.Name.IsEmpty()
+                || !(*BiomeEntry)->TryGetStringField(TEXT("type"), Biome.Type) || Biome.Type.IsEmpty()
+                || !(*BiomeEntry)->TryGetObjectField(TEXT("boundary"), BiomeBoundary)
+                || !ReadBoundary(**BiomeBoundary, Biome.Boundary)
+                || !ReadStringArray(**BiomeEntry, TEXT("tags"), Biome.Tags))
+            {
+                return false;
+            }
+            if (Biome.Tags.IsEmpty())
+            {
+                return false;
+            }
+            TSet<FString> UniqueTags;
+            for (const FString& Tag : Biome.Tags)
+            {
+                if (Tag.IsEmpty() || UniqueTags.Contains(Tag))
+                {
+                    return false;
+                }
+                UniqueTags.Add(Tag);
+            }
+            if (!Province.Boundary.Contains(Biome.Boundary.Min)
+                || Biome.Boundary.Max.X > Province.Boundary.Max.X
+                || Biome.Boundary.Max.Y > Province.Boundary.Max.Y)
+            {
+                return false;
+            }
+            BiomeIds.Add(Biome.Id);
+        }
+
+        TSet<FString> SpawnClusterIds;
+        for (const TSharedPtr<FJsonValue>& SpawnValue : *SpawnValues)
+        {
+            const TSharedPtr<FJsonObject>* SpawnEntry = nullptr;
+            FBlackwaterSpawnCluster& Cluster = Province.SpawnClusters.AddDefaulted_GetRef();
+            const TArray<TSharedPtr<FJsonValue>>* Spawns = nullptr;
+            if (!SpawnValue->TryGetObject(SpawnEntry)
+                || !(*SpawnEntry)->TryGetStringField(TEXT("id"), Cluster.Id) || Cluster.Id.IsEmpty()
+                || SpawnClusterIds.Contains(Cluster.Id)
+                || !(*SpawnEntry)->TryGetStringField(TEXT("name"), Cluster.Name) || Cluster.Name.IsEmpty()
+                || !(*SpawnEntry)->TryGetNumberField(TEXT("radius"), Cluster.Radius)
+                || !FMath::IsFinite(Cluster.Radius) || Cluster.Radius <= 0
+                || !(*SpawnEntry)->TryGetArrayField(TEXT("spawns"), Spawns) || Spawns->IsEmpty()
+                || !ReadAvailability(**SpawnEntry, Cluster.Availability)
+                || !ValidateAvailability(Cluster.Availability))
+            {
+                return false;
+            }
+            for (const TSharedPtr<FJsonValue>& SpawnValuePoint : *Spawns)
+            {
+                const TArray<TSharedPtr<FJsonValue>>* Coordinates = nullptr;
+                FVector Point = FVector::ZeroVector;
+                if (!SpawnValuePoint->TryGetArray(Coordinates) || Coordinates->Num() != 3
+                    || !(*Coordinates)[0]->TryGetNumber(Point.X)
+                    || !(*Coordinates)[1]->TryGetNumber(Point.Y)
+                    || !(*Coordinates)[2]->TryGetNumber(Point.Z)
+                    || !FMath::IsFinite(Point.X) || !FMath::IsFinite(Point.Y) || !FMath::IsFinite(Point.Z)
+                    || Point.Z < 0 || !Province.Boundary.Contains(FVector2D(Point.X, Point.Y)))
+                {
+                    return false;
+                }
+                Cluster.Spawns.Add(Point);
+            }
+            SpawnClusterIds.Add(Cluster.Id);
+        }
+    }
+    for (const FBlackwaterMap& Map : Data.Maps)
+    {
+        if (!ProvinceMapIds.Contains(Map.Id))
+        {
+            return false;
+        }
+    }
+    const FBlackwaterProvince* CurrentProvince = Data.Provinces.FindByPredicate(
+        [&Data](const FBlackwaterProvince& Province) { return Province.MapId == Data.Id; });
+    if (!CurrentProvince
+        || CurrentProvince->Boundary.Min != FVector2D(-Data.Bounds.X * .5, -Data.Bounds.Y * .5)
+        || CurrentProvince->Boundary.Max != FVector2D(Data.Bounds.X * .5, Data.Bounds.Y * .5))
+    {
+        return false;
     }
 
     TSet<FString> PersistentOwnerIds;
@@ -472,6 +642,73 @@ bool FBlackwaterData::IsMapAvailable(const FString& MapId, const TSet<FString>& 
     const FBlackwaterMap* Map = Maps.FindByPredicate(
         [&MapId](const FBlackwaterMap& Candidate) { return Candidate.Id == MapId; });
     return Map && (Map->DLCId.IsEmpty() || InstalledDLCIds.Contains(Map->DLCId));
+}
+
+const FBlackwaterProvince* FBlackwaterData::ProvinceForMap(const FString& MapId) const
+{
+    return Provinces.FindByPredicate([&MapId](const FBlackwaterProvince& Province)
+        { return Province.MapId == MapId; });
+}
+
+bool FBlackwaterData::IsProvinceAvailable(const FString& ProvinceId,
+    const TSet<FString>& InstalledDLCIds) const
+{
+    if (!IsAvailabilityValid(InstalledDLCIds))
+    {
+        return false;
+    }
+    const FBlackwaterProvince* Province = Provinces.FindByPredicate(
+        [&ProvinceId](const FBlackwaterProvince& Candidate) { return Candidate.Id == ProvinceId; });
+    if (!Province || !Province->Availability.bInitiallyAvailable
+        || !IsMapAvailable(Province->MapId, InstalledDLCIds))
+    {
+        return false;
+    }
+    for (const FString& DLCId : Province->Availability.RequiredDLCIds)
+    {
+        if (!InstalledDLCIds.Contains(DLCId))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool FBlackwaterData::IsSpawnClusterAvailable(const FString& ProvinceId, const FString& SpawnClusterId,
+    const TSet<FString>& InstalledDLCIds) const
+{
+    if (!IsProvinceAvailable(ProvinceId, InstalledDLCIds))
+    {
+        return false;
+    }
+    const FBlackwaterProvince* Province = Provinces.FindByPredicate(
+        [&ProvinceId](const FBlackwaterProvince& Candidate) { return Candidate.Id == ProvinceId; });
+    const FBlackwaterSpawnCluster* Cluster = Province->SpawnClusters.FindByPredicate(
+        [&SpawnClusterId](const FBlackwaterSpawnCluster& Candidate) { return Candidate.Id == SpawnClusterId; });
+    if (!Cluster || !Cluster->Availability.bInitiallyAvailable)
+    {
+        return false;
+    }
+    for (const FString& DLCId : Cluster->Availability.RequiredDLCIds)
+    {
+        if (!InstalledDLCIds.Contains(DLCId))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+const FBlackwaterBiome* FBlackwaterData::BiomeAt(const FString& ProvinceId, const FVector2D& Point) const
+{
+    const FBlackwaterProvince* Province = Provinces.FindByPredicate(
+        [&ProvinceId](const FBlackwaterProvince& Candidate) { return Candidate.Id == ProvinceId; });
+    if (!Province || !Province->Contains(Point))
+    {
+        return nullptr;
+    }
+    return Province->Biomes.FindByPredicate([&Point](const FBlackwaterBiome& Biome)
+        { return Biome.Boundary.Contains(Point); });
 }
 
 TArray<const FBlackwaterChunk*> FBlackwaterData::ChunksToActivate(double X,

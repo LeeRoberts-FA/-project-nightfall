@@ -17,6 +17,54 @@ struct FBlackwaterDistrict
     double StartsAt = 0;
 };
 
+struct FBlackwaterBoundary
+{
+    FVector2D Min = FVector2D::ZeroVector;
+    FVector2D Max = FVector2D::ZeroVector;
+
+    bool Contains(const FVector2D& Point) const
+    {
+        return Point.X >= Min.X && Point.X < Max.X && Point.Y >= Min.Y && Point.Y < Max.Y;
+    }
+};
+
+struct FBlackwaterAvailability
+{
+    bool bInitiallyAvailable = false;
+    TArray<FString> RequiredDLCIds;
+};
+
+struct FBlackwaterBiome
+{
+    FString Id;
+    FString Name;
+    FString Type;
+    FBlackwaterBoundary Boundary;
+    TArray<FString> Tags;
+};
+
+struct FBlackwaterSpawnCluster
+{
+    FString Id;
+    FString Name;
+    double Radius = 0;
+    TArray<FVector> Spawns;
+    FBlackwaterAvailability Availability;
+};
+
+struct FBlackwaterProvince
+{
+    FString Id;
+    FString Name;
+    FString MapId;
+    FBlackwaterBoundary Boundary;
+    FBlackwaterAvailability Availability;
+    TArray<FBlackwaterBiome> Biomes;
+    TArray<FBlackwaterSpawnCluster> SpawnClusters;
+
+    bool Contains(const FVector2D& Point) const { return Boundary.Contains(Point); }
+};
+
 struct FBlackwaterMap
 {
     FString Id;
@@ -66,6 +114,7 @@ struct FBlackwaterData
     TArray<FBlackwaterDistrict> Districts;
     TArray<FBlackwaterMap> Maps;
     TArray<FBlackwaterDLC> DLCs;
+    TArray<FBlackwaterProvince> Provinces;
     TArray<FString> PersistentOwners;
     TArray<FBlackwaterChunk> Chunks;
     TArray<FBlackwaterSite> Sites;
@@ -77,6 +126,11 @@ struct FBlackwaterData
     const FBlackwaterChunk* ChunkAt(double X) const;
     bool IsAvailabilityValid(const TSet<FString>& InstalledDLCIds) const;
     bool IsMapAvailable(const FString& MapId, const TSet<FString>& InstalledDLCIds) const;
+    const FBlackwaterProvince* ProvinceForMap(const FString& MapId) const;
+    bool IsProvinceAvailable(const FString& ProvinceId, const TSet<FString>& InstalledDLCIds) const;
+    bool IsSpawnClusterAvailable(const FString& ProvinceId, const FString& SpawnClusterId,
+        const TSet<FString>& InstalledDLCIds) const;
+    const FBlackwaterBiome* BiomeAt(const FString& ProvinceId, const FVector2D& Point) const;
     TArray<const FBlackwaterChunk*> ChunksToActivate(double X, const TSet<FString>& InstalledDLCIds) const;
     FString DistrictAt(double X) const;
 };

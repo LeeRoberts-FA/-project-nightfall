@@ -7,6 +7,7 @@ const path = require('node:path');
 const { createProgressionStore, scrapDrop, awardLoot } = require('../server/progression');
 
 const profileFile = path.join(__dirname, `.progression-test-${process.pid}.json`);
+const craftProfileFile = path.join(__dirname, `.craft-test-${process.pid}.json`);
 
 test('enemy salvage is server-valued and inventory survives a store restart', () => {
   try {
@@ -31,5 +32,27 @@ test('enemy salvage is server-valued and inventory survives a store restart', ()
   } finally {
     fs.rmSync(profileFile, { force: true });
     fs.rmSync(profileFile + '.tmp', { force: true });
+  }
+});
+
+test('crafting persistent titanium plating spends salvage once and survives a restart', () => {
+  try {
+    const first = createProgressionStore(craftProfileFile);
+    const { token } = first.attach();
+    first.grantScrap(token, 60);
+
+    const crafted = first.craftArmorPlating(token);
+    assert.equal(crafted.success, true);
+    assert.deepEqual(crafted.inventory, { scrap: 10 });
+    assert.deepEqual(crafted.equipment, { armorPlating: true });
+
+    const restarted = createProgressionStore(craftProfileFile);
+    assert.deepEqual(restarted.attach(token).inventory, { scrap: 10 });
+    assert.deepEqual(restarted.attach(token).equipment, { armorPlating: true });
+    assert.deepEqual(restarted.craftArmorPlating(token), { success: false, reason: 'already-crafted' });
+    assert.deepEqual(restarted.attach(token).inventory, { scrap: 10 });
+  } finally {
+    fs.rmSync(craftProfileFile, { force: true });
+    fs.rmSync(craftProfileFile + '.tmp', { force: true });
   }
 });

@@ -520,6 +520,94 @@
         0
       ],
       "yaw": -90
+    },
+    {
+      "kind": "surface",
+      "material": "WarmWindows",
+      "location": [
+        -13.0,
+        -6.3,
+        5.45
+      ],
+      "size": [
+        0.65,
+        0.34,
+        0.12
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "WarmWindows",
+      "location": [
+        -13.0,
+        3.8,
+        5.45
+      ],
+      "size": [
+        0.65,
+        0.34,
+        0.12
+      ]
+    },
+    {
+      "kind": "light",
+      "shade": "amber",
+      "location": [
+        -13.0,
+        -6.3,
+        5.31
+      ],
+      "watts": 680
+    },
+    {
+      "kind": "light",
+      "shade": "amber",
+      "location": [
+        -13.0,
+        3.8,
+        5.31
+      ],
+      "watts": 680
+    },
+    {
+      "kind": "light",
+      "shade": "blue",
+      "location": [
+        29.0,
+        -53.05,
+        2.5
+      ],
+      "watts": 1050
+    },
+    {
+      "kind": "light",
+      "shade": "blue",
+      "location": [
+        53.0,
+        17.1,
+        2.6
+      ],
+      "watts": 500
+    },
+    {
+      "kind": "light",
+      "shade": "amber",
+      "location": [
+        52.4,
+        62.1,
+        6.3
+      ],
+      "watts": 1400
+    },
+    {
+      "kind": "light",
+      "shade": "green",
+      "location": [
+        109.5,
+        48.5,
+        4.0
+      ],
+      "watts": 780
     }
   ]
 }

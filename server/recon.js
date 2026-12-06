@@ -6,7 +6,18 @@ const patrolCount = { recruit: 1, veteran: 2, nightmare: 3 };
 const patrolRange = 390;
 
 function reconPatrols(difficulty) {
-  return patrols.flatMap(group => group.slice(0, patrolCount[difficulty]));
+  return patrols.flatMap((group, groupIndex) => group
+    .slice(0, patrolCount[difficulty])
+    .map((member, formationSlot) => ({
+      ...member,
+      squadId: `recon-patrol-${groupIndex + 1}`,
+      squadLeader: formationSlot === 0,
+      formationSlot,
+      role: formationSlot === 0 ? 'leader'
+        : member.kind === 'runner' ? 'flanker'
+          : member.kind === 'spitter' ? 'support'
+            : member.kind === 'bloater' ? 'breacher' : 'rifleman',
+    })));
 }
 
 function activePatrol(home, enemy, target) {

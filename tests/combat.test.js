@@ -70,6 +70,24 @@ test('outbreak clear bonuses are granted once by the server and persist across r
  rooms.delete(room.code);
  rooms.delete(returning.room);
 });
+test('Recon patrol leader follows the squad-selected target instead of its individual nearest operative',()=>{
+ const host=operative('recon-squad-host'),guest=operative('recon-squad-guest');
+ handle(host,{type:'create',mission:'recon',difficulty:'nightmare'});
+ handle(guest,{type:'join',code:host.room});
+ handle(host,{type:'start'});
+ const room=rooms.get(host.room);
+ const leader=room.enemies.find(enemy=>enemy.squadId==='recon-patrol-1'&&enemy.squadLeader);
+ leader.x=810;
+ leader.y=300;
+ Object.assign(host,{x:800,y:300});
+ Object.assign(guest,{x:1200,y:360});
+ const startX=leader.x;
+
+ tick(.065,Date.now()+10000);
+
+ assert.ok(leader.x>startX,'the leader advances toward the operative nearest its squad, not the host beside it');
+ rooms.delete(room.code);
+});
 test('Blackwater Recon lets a squad explore both districts and extract after any survey order',()=>{
  const {district}=require('../server/recon');
  const host=operative('recon-host'),guest=operative('recon-guest');

@@ -117,6 +117,8 @@ class ScenePreview:
             self.report_ready()
         else:
             use_materials()
+            for material in MATERIALS.values():
+                material.use_fake_user = True
             self.scene.world = bpy.data.worlds.new("Blackwater sky")
             self.scene.world.color = (.12, .16, .23)
             for name in sorted(ASSETS):

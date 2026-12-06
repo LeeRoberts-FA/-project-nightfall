@@ -1,0 +1,25 @@
+name: Nightfall Native Source
+on:
+  pull_request:
+    paths:
+      - 'native/**'
+      - '.github/workflows/nightfall-native-source.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify expedition rules
+        run: |
+          g++ -std=c++20 -Wall -Wextra -Werror -I native/Source/NightfallNative/Public native/Tests/ReconRulesTest.cpp -o "$RUNNER_TEMP/nightfall-recon"
+          "$RUNNER_TEMP/nightfall-recon"
+      - name: Verify project and source tooling
+        run: |
+          python3 -m py_compile native/Tools/*.py native/Tests/*.py
+          python3 -m unittest discover -s native/Tests -v

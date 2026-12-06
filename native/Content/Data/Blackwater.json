@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "id": "blackwater-signal",
+  "units": "cm",
+  "bounds": [27000, 14600],
+  "spawn": [-11100, -350, 20],
+  "districts": [
+    { "id": "quarantine", "name": "Quarantine Row", "startsAt": -13500 },
+    { "id": "floodworks", "name": "East Floodworks", "startsAt": -900 },
+    { "id": "railway", "name": "Signal Railway", "startsAt": 7100 }
+  ],
+  "sites": [
+    { "id": "triage", "name": "Triage Checkpoint", "recovery": "The evac team recorded the first burst before the district went dark.", "location": [-5860, -3030, 20], "range": 260 },
+    { "id": "pump", "name": "Flood Pump Station", "recovery": "The pumps stopped by command. Their last reading came from the rail line.", "location": [2190, 3250, 20], "range": 270 },
+    { "id": "relay", "name": "Rail Signal Tower", "recovery": "The tower can carry a single clear transmission. Take the records to the pad.", "location": [9240, -3090, 20], "range": 300 }
+  ],
+  "caches": [
+    { "id": "med-locker", "name": "Emergency Locker", "recovery": "Medical stock and pulse cells recovered.", "location": [-8830, 3080, 20], "range": 220 },
+    { "id": "rail-locker", "name": "Rail Service Locker", "recovery": "Rail crew supplies recovered.", "location": [6760, 3000, 20], "range": 220 }
+  ],
+  "extraction": { "id": "evac", "name": "Evacuation Pad", "recovery": "Blackwater signal received. Expedition complete.", "location": [10950, 4850, 20], "range": 380 },
+  "patrols": [
+    { "location": [-3620, -2540, 20], "type": "stalker" },
+    { "location": [-3050, 2800, 20], "type": "runner" },
+    { "location": [1320, 1500, 20], "type": "stalker" },
+    { "location": [4080, 4380, 20], "type": "runner" },
+    { "location": [6800, -1620, 20], "type": "stalker" },
+    { "location": [9620, -1580, 20], "type": "warden" },
+    { "location": [8000, 4210, 20], "type": "runner" },
+    {"location": [-8150,1290,20],"type": "stalker"},
+    {"location": [-3020,-935,20],"type": "runner"},
+    {"location": [4650,-4820,20],"type": "stalker"},
+    {"location": [7390,-2710,20],"type": "runner"},
+    {"location": [11400,-530,20],"type": "stalker"},
+    {"location": [-6850,-1190,20],"type": "stalker"},
+    {"location": [5900,-2100,20],"type": "runner"}
+  ]
+}

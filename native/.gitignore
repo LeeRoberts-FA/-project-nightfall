@@ -1,0 +1,12 @@
+/Binaries/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+/BuildOutput/
+/.vs/
+/.idea/
+/*.sln
+/Content/Nightfall/
+/Plugins/
+/Tools/__pycache__/
+/Tests/__pycache__/

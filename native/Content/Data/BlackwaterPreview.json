@@ -1,0 +1,2429 @@
+{
+  "schema": 1,
+  "placements": [
+    {
+      "kind": "model",
+      "asset": "Barrier",
+      "location": [
+        13.3,
+        10.1,
+        0
+      ],
+      "yaw": 28
+    },
+    {
+      "kind": "model",
+      "asset": "Barrier",
+      "location": [
+        46.7,
+        11.5,
+        0
+      ],
+      "yaw": -18
+    },
+    {
+      "kind": "light",
+      "shade": "blue",
+      "location": [
+        20.1,
+        34.1,
+        3.7
+      ],
+      "watts": 750
+    },
+    {
+      "kind": "surface",
+      "material": "Concrete",
+      "location": [
+        46.2,
+        61.9,
+        0.07
+      ],
+      "size": [
+        32,
+        10.2,
+        0.14
+      ]
+    },
+    {
+      "kind": "model",
+      "asset": "Container",
+      "location": [
+        57.8,
+        60.9,
+        0.15
+      ],
+      "yaw": -3
+    },
+    {
+      "kind": "model",
+      "asset": "Container",
+      "location": [
+        57.8,
+        60.9,
+        2.75
+      ],
+      "yaw": -3
+    },
+    {
+      "kind": "model",
+      "asset": "Container",
+      "location": [
+        38.0,
+        64.5,
+        0.15
+      ],
+      "yaw": 0
+    },
+    {
+      "kind": "model",
+      "asset": "Container",
+      "location": [
+        30.5,
+        64.5,
+        0.15
+      ],
+      "yaw": 0
+    },
+    {
+      "kind": "model",
+      "asset": "Container",
+      "location": [
+        38.3,
+        64.5,
+        2.75
+      ],
+      "yaw": 0
+    },
+    {
+      "kind": "model",
+      "asset": "ValveTank",
+      "location": [
+        61.0,
+        65.7,
+        0.15
+      ],
+      "yaw": 90
+    },
+    {
+      "kind": "model",
+      "asset": "Barrier",
+      "location": [
+        42.0,
+        57.1,
+        0.15
+      ],
+      "yaw": 0
+    },
+    {
+      "kind": "model",
+      "asset": "Barrier",
+      "location": [
+        46.6,
+        57.1,
+        0.15
+      ],
+      "yaw": 0
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        53.9,
+        59.0,
+        0.17
+      ],
+      "size": [
+        0.16,
+        6.6,
+        0.04
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "RoadMark",
+      "location": [
+        45.5,
+        61.7,
+        0.17
+      ],
+      "size": [
+        10.5,
+        0.12,
+        0.04
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "RoadMark",
+      "location": [
+        45.5,
+        65.7,
+        0.17
+      ],
+      "size": [
+        10.5,
+        0.12,
+        0.04
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Concrete",
+      "location": [
+        33.0,
+        24.5,
+        0.23
+      ],
+      "size": [
+        10,
+        8,
+        0.2
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Brick",
+      "location": [
+        33.0,
+        28.45,
+        2.1
+      ],
+      "size": [
+        10,
+        0.28,
+        3.8
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Brick",
+      "location": [
+        28.1,
+        24.5,
+        2.1
+      ],
+      "size": [
+        0.28,
+        8,
+        3.8
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Brick",
+      "location": [
+        37.9,
+        24.5,
+        2.1
+      ],
+      "size": [
+        0.28,
+        8,
+        3.8
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Brick",
+      "location": [
+        29.6,
+        20.55,
+        2.1
+      ],
+      "size": [
+        3.2,
+        0.28,
+        3.8
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Brick",
+      "location": [
+        36.4,
+        20.55,
+        2.1
+      ],
+      "size": [
+        3.2,
+        0.28,
+        3.8
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        33.0,
+        20.55,
+        3.62
+      ],
+      "size": [
+        3.6,
+        0.36,
+        0.76
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        33.0,
+        27.15,
+        4.08
+      ],
+      "size": [
+        10.4,
+        3.0,
+        0.18
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        32.1,
+        27.05,
+        0.91
+      ],
+      "size": [
+        3.9,
+        0.62,
+        1.15
+      ]
+    },
+    {
+      "kind": "model",
+      "asset": "SupplyLocker",
+      "location": [
+        36.6,
+        26.9,
+        0.33
+      ],
+      "yaw": 90
+    },
+    {
+      "kind": "light",
+      "shade": "amber",
+      "location": [
+        33.0,
+        26.1,
+        3.6
+      ],
+      "watts": 540
+    },
+    {
+      "kind": "surface",
+      "material": "Concrete",
+      "location": [
+        53.0,
+        16.65,
+        0.15
+      ],
+      "size": [
+        4.6,
+        3.8,
+        0.2
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Concrete",
+      "location": [
+        53.0,
+        18.48,
+        1.48
+      ],
+      "size": [
+        4.6,
+        0.22,
+        2.65
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Brick",
+      "location": [
+        55.19,
+        16.65,
+        1.48
+      ],
+      "size": [
+        0.22,
+        3.8,
+        2.65
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        53.0,
+        17.0,
+        2.86
+      ],
+      "size": [
+        4.9,
+        3.25,
+        0.18
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        50.82,
+        15.5,
+        1.49
+      ],
+      "size": [
+        0.16,
+        0.16,
+        2.65
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -13.0,
+        -10.6,
+        2.85
+      ],
+      "size": [
+        0.45,
+        0.45,
+        5.65
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -13.0,
+        8.1,
+        2.85
+      ],
+      "size": [
+        0.45,
+        0.45,
+        5.65
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -13.0,
+        -1.25,
+        5.67
+      ],
+      "size": [
+        0.52,
+        19.1,
+        0.36
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -13.31,
+        -1.25,
+        5.66
+      ],
+      "size": [
+        0.07,
+        8.2,
+        0.26
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "RoadMark",
+      "location": [
+        -44.4,
+        -2.0,
+        0.025
+      ],
+      "size": [
+        0.45,
+        5.8,
+        0.04
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "RoadMark",
+      "location": [
+        -43.5,
+        -2.0,
+        0.025
+      ],
+      "size": [
+        0.45,
+        5.8,
+        0.04
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "RoadMark",
+      "location": [
+        -42.6,
+        -2.0,
+        0.025
+      ],
+      "size": [
+        0.45,
+        5.8,
+        0.04
+      ]
+    },
+    {
+      "kind": "model",
+      "asset": "Barrier",
+      "location": [
+        -51.8,
+        8.5,
+        0
+      ],
+      "yaw": 0
+    },
+    {
+      "kind": "model",
+      "asset": "Barrier",
+      "location": [
+        -47.1,
+        8.5,
+        0
+      ],
+      "yaw": 0
+    },
+    {
+      "kind": "model",
+      "asset": "StreetLamp",
+      "location": [
+        -42.8,
+        -10.8,
+        0
+      ],
+      "yaw": 90
+    },
+    {
+      "kind": "model",
+      "asset": "StreetLamp",
+      "location": [
+        -13.0,
+        10.8,
+        0
+      ],
+      "yaw": -90
+    },
+    {
+      "kind": "surface",
+      "material": "WarmWindows",
+      "location": [
+        -13.0,
+        -6.3,
+        5.45
+      ],
+      "size": [
+        0.65,
+        0.34,
+        0.12
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "WarmWindows",
+      "location": [
+        -13.0,
+        3.8,
+        5.45
+      ],
+      "size": [
+        0.65,
+        0.34,
+        0.12
+      ]
+    },
+    {
+      "kind": "light",
+      "shade": "amber",
+      "location": [
+        -13.0,
+        -6.3,
+        5.31
+      ],
+      "watts": 680
+    },
+    {
+      "kind": "light",
+      "shade": "amber",
+      "location": [
+        -13.0,
+        3.8,
+        5.31
+      ],
+      "watts": 680
+    },
+    {
+      "kind": "light",
+      "shade": "blue",
+      "location": [
+        29.0,
+        -53.05,
+        2.5
+      ],
+      "watts": 1050
+    },
+    {
+      "kind": "light",
+      "shade": "blue",
+      "location": [
+        53.0,
+        17.1,
+        2.6
+      ],
+      "watts": 500
+    },
+    {
+      "kind": "light",
+      "shade": "amber",
+      "location": [
+        52.4,
+        62.1,
+        6.3
+      ],
+      "watts": 1400
+    },
+    {
+      "kind": "light",
+      "shade": "green",
+      "location": [
+        109.5,
+        48.5,
+        4.0
+      ],
+      "watts": 780
+    },
+    {
+      "kind": "surface",
+      "material": "Rust",
+      "location": [
+        31.0,
+        -64.3,
+        0.12
+      ],
+      "size": [
+        28,
+        1.45,
+        0.24
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Water",
+      "location": [
+        33.0,
+        -66.4,
+        0.045
+      ],
+      "size": [
+        25,
+        2.75,
+        0.09
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Concrete",
+      "location": [
+        32.5,
+        -67.95,
+        0.34
+      ],
+      "size": [
+        27,
+        0.6,
+        0.68
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Rust",
+      "location": [
+        -26.0,
+        13.5,
+        0.11
+      ],
+      "size": [
+        23,
+        3.0,
+        0.22
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Paint",
+      "location": [
+        -33.5,
+        13.5,
+        0.58
+      ],
+      "size": [
+        4.5,
+        1.7,
+        0.9
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Paint",
+      "location": [
+        -28.6,
+        13.7,
+        0.76
+      ],
+      "size": [
+        3.2,
+        1.7,
+        1.25
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Paint",
+      "location": [
+        -24.6,
+        13.4,
+        0.52
+      ],
+      "size": [
+        4.1,
+        1.4,
+        0.8
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Rust",
+      "location": [
+        69.5,
+        19.1,
+        0.185
+      ],
+      "size": [
+        12,
+        3.4,
+        0.37
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Paint",
+      "location": [
+        66.0,
+        19.0,
+        0.83
+      ],
+      "size": [
+        3.6,
+        2.2,
+        1.06
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Paint",
+      "location": [
+        71.1,
+        19.1,
+        0.93
+      ],
+      "size": [
+        4.4,
+        2.1,
+        1.27
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Paint",
+      "location": [
+        36.0,
+        -64.1,
+        0.6
+      ],
+      "size": [
+        3.2,
+        1.15,
+        0.96
+      ]
+    },
+    {
+      "kind": "model",
+      "asset": "Operative",
+      "location": [
+        33.9,
+        24.9,
+        0.34
+      ],
+      "yaw": 180
+    },
+    {
+      "kind": "model",
+      "asset": "Operative",
+      "location": [
+        106.65,
+        47.5,
+        0.2
+      ],
+      "yaw": -90
+    },
+    {
+      "kind": "light",
+      "shade": "blue",
+      "location": [
+        40.7,
+        49.6,
+        3.97
+      ],
+      "watts": 600
+    },
+    {
+      "kind": "surface",
+      "material": "Paint",
+      "location": [
+        -122,
+        -52.32,
+        1.32
+      ],
+      "size": [
+        3.25,
+        0.2,
+        2.64
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -123.75,
+        -52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -120.25,
+        -52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -122,
+        -52.22,
+        2.78
+      ],
+      "size": [
+        3.72,
+        0.2,
+        0.16
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -122,
+        -52.19,
+        0.55
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -122,
+        -52.19,
+        1.15
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -122,
+        -52.19,
+        1.75
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -119.8,
+        -52.14,
+        1.55
+      ],
+      "size": [
+        0.42,
+        0.1,
+        0.6
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Lamp",
+      "location": [
+        -122,
+        -52.04,
+        2.67
+      ],
+      "size": [
+        0.55,
+        0.18,
+        0.14
+      ]
+    },
+    {
+      "kind": "light",
+      "shade": "amber",
+      "location": [
+        -122,
+        -51.67,
+        2.6
+      ],
+      "watts": 180
+    },
+    {
+      "kind": "surface",
+      "material": "Paint",
+      "location": [
+        -104,
+        -52.32,
+        1.32
+      ],
+      "size": [
+        3.25,
+        0.2,
+        2.64
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -105.75,
+        -52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -102.25,
+        -52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -104,
+        -52.22,
+        2.78
+      ],
+      "size": [
+        3.72,
+        0.2,
+        0.16
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -104,
+        -52.19,
+        0.55
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -104,
+        -52.19,
+        1.15
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -104,
+        -52.19,
+        1.75
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -101.8,
+        -52.14,
+        1.55
+      ],
+      "size": [
+        0.42,
+        0.1,
+        0.6
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Lamp",
+      "location": [
+        -104,
+        -52.04,
+        2.67
+      ],
+      "size": [
+        0.55,
+        0.18,
+        0.14
+      ]
+    },
+    {
+      "kind": "light",
+      "shade": "amber",
+      "location": [
+        -104,
+        -51.67,
+        2.6
+      ],
+      "watts": 180
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -86,
+        -52.32,
+        1.32
+      ],
+      "size": [
+        3.25,
+        0.2,
+        2.64
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -87.75,
+        -52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -84.25,
+        -52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -86,
+        -52.22,
+        2.78
+      ],
+      "size": [
+        3.72,
+        0.2,
+        0.16
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -86,
+        -52.19,
+        0.55
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -86,
+        -52.19,
+        1.15
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -86,
+        -52.19,
+        1.75
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -83.8,
+        -52.14,
+        1.55
+      ],
+      "size": [
+        0.42,
+        0.1,
+        0.6
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Lamp",
+      "location": [
+        -86,
+        -52.04,
+        2.67
+      ],
+      "size": [
+        0.55,
+        0.18,
+        0.14
+      ]
+    },
+    {
+      "kind": "light",
+      "shade": "amber",
+      "location": [
+        -86,
+        -51.67,
+        2.6
+      ],
+      "watts": 180
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -68,
+        -52.32,
+        1.32
+      ],
+      "size": [
+        3.25,
+        0.2,
+        2.64
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -69.75,
+        -52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -66.25,
+        -52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -68,
+        -52.22,
+        2.78
+      ],
+      "size": [
+        3.72,
+        0.2,
+        0.16
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -68,
+        -52.19,
+        0.55
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -68,
+        -52.19,
+        1.15
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -68,
+        -52.19,
+        1.75
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -65.8,
+        -52.14,
+        1.55
+      ],
+      "size": [
+        0.42,
+        0.1,
+        0.6
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Lamp",
+      "location": [
+        -68,
+        -52.04,
+        2.67
+      ],
+      "size": [
+        0.55,
+        0.18,
+        0.14
+      ]
+    },
+    {
+      "kind": "light",
+      "shade": "amber",
+      "location": [
+        -68,
+        -51.67,
+        2.6
+      ],
+      "watts": 180
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -50,
+        -52.32,
+        1.32
+      ],
+      "size": [
+        3.25,
+        0.2,
+        2.64
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Ivory",
+      "location": [
+        -51.75,
+        -52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Ivory",
+      "location": [
+        -48.25,
+        -52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Ivory",
+      "location": [
+        -50,
+        -52.22,
+        2.78
+      ],
+      "size": [
+        3.72,
+        0.2,
+        0.16
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -50,
+        -52.19,
+        0.55
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -50,
+        -52.19,
+        1.15
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -50,
+        -52.19,
+        1.75
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -47.8,
+        -52.14,
+        1.55
+      ],
+      "size": [
+        0.42,
+        0.1,
+        0.6
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Lamp",
+      "location": [
+        -50,
+        -52.04,
+        2.67
+      ],
+      "size": [
+        0.55,
+        0.18,
+        0.14
+      ]
+    },
+    {
+      "kind": "light",
+      "shade": "blue",
+      "location": [
+        -50,
+        -51.67,
+        2.6
+      ],
+      "watts": 180
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -32,
+        -52.32,
+        1.32
+      ],
+      "size": [
+        3.25,
+        0.2,
+        2.64
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -33.75,
+        -52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -30.25,
+        -52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -32,
+        -52.22,
+        2.78
+      ],
+      "size": [
+        3.72,
+        0.2,
+        0.16
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -32,
+        -52.19,
+        0.55
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -32,
+        -52.19,
+        1.15
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -32,
+        -52.19,
+        1.75
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -29.8,
+        -52.14,
+        1.55
+      ],
+      "size": [
+        0.42,
+        0.1,
+        0.6
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Lamp",
+      "location": [
+        -32,
+        -52.04,
+        2.67
+      ],
+      "size": [
+        0.55,
+        0.18,
+        0.14
+      ]
+    },
+    {
+      "kind": "light",
+      "shade": "amber",
+      "location": [
+        -32,
+        -51.67,
+        2.6
+      ],
+      "watts": 180
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -122,
+        52.32,
+        1.32
+      ],
+      "size": [
+        3.25,
+        0.2,
+        2.64
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -123.75,
+        52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -120.25,
+        52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -122,
+        52.22,
+        2.78
+      ],
+      "size": [
+        3.72,
+        0.2,
+        0.16
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -122,
+        52.19,
+        0.55
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -122,
+        52.19,
+        1.15
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -122,
+        52.19,
+        1.75
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -119.8,
+        52.14,
+        1.55
+      ],
+      "size": [
+        0.42,
+        0.1,
+        0.6
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Lamp",
+      "location": [
+        -122,
+        52.04,
+        2.67
+      ],
+      "size": [
+        0.55,
+        0.18,
+        0.14
+      ]
+    },
+    {
+      "kind": "light",
+      "shade": "amber",
+      "location": [
+        -122,
+        51.67,
+        2.6
+      ],
+      "watts": 180
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -104,
+        52.32,
+        1.32
+      ],
+      "size": [
+        3.25,
+        0.2,
+        2.64
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Ivory",
+      "location": [
+        -105.75,
+        52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Ivory",
+      "location": [
+        -102.25,
+        52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Ivory",
+      "location": [
+        -104,
+        52.22,
+        2.78
+      ],
+      "size": [
+        3.72,
+        0.2,
+        0.16
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -104,
+        52.19,
+        0.55
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -104,
+        52.19,
+        1.15
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -104,
+        52.19,
+        1.75
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -101.8,
+        52.14,
+        1.55
+      ],
+      "size": [
+        0.42,
+        0.1,
+        0.6
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Lamp",
+      "location": [
+        -104,
+        52.04,
+        2.67
+      ],
+      "size": [
+        0.55,
+        0.18,
+        0.14
+      ]
+    },
+    {
+      "kind": "light",
+      "shade": "amber",
+      "location": [
+        -104,
+        51.67,
+        2.6
+      ],
+      "watts": 180
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -86,
+        52.32,
+        1.32
+      ],
+      "size": [
+        3.25,
+        0.2,
+        2.64
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -87.75,
+        52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -84.25,
+        52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -86,
+        52.22,
+        2.78
+      ],
+      "size": [
+        3.72,
+        0.2,
+        0.16
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -86,
+        52.19,
+        0.55
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -86,
+        52.19,
+        1.15
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -86,
+        52.19,
+        1.75
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -83.8,
+        52.14,
+        1.55
+      ],
+      "size": [
+        0.42,
+        0.1,
+        0.6
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Lamp",
+      "location": [
+        -86,
+        52.04,
+        2.67
+      ],
+      "size": [
+        0.55,
+        0.18,
+        0.14
+      ]
+    },
+    {
+      "kind": "light",
+      "shade": "amber",
+      "location": [
+        -86,
+        51.67,
+        2.6
+      ],
+      "watts": 180
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -68,
+        52.32,
+        1.32
+      ],
+      "size": [
+        3.25,
+        0.2,
+        2.64
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -69.75,
+        52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -66.25,
+        52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -68,
+        52.22,
+        2.78
+      ],
+      "size": [
+        3.72,
+        0.2,
+        0.16
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -68,
+        52.19,
+        0.55
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -68,
+        52.19,
+        1.15
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -68,
+        52.19,
+        1.75
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -65.8,
+        52.14,
+        1.55
+      ],
+      "size": [
+        0.42,
+        0.1,
+        0.6
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Lamp",
+      "location": [
+        -68,
+        52.04,
+        2.67
+      ],
+      "size": [
+        0.55,
+        0.18,
+        0.14
+      ]
+    },
+    {
+      "kind": "light",
+      "shade": "amber",
+      "location": [
+        -68,
+        51.67,
+        2.6
+      ],
+      "watts": 180
+    },
+    {
+      "kind": "surface",
+      "material": "Paint",
+      "location": [
+        -50,
+        52.32,
+        1.32
+      ],
+      "size": [
+        3.25,
+        0.2,
+        2.64
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Ivory",
+      "location": [
+        -51.75,
+        52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Ivory",
+      "location": [
+        -48.25,
+        52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Ivory",
+      "location": [
+        -50,
+        52.22,
+        2.78
+      ],
+      "size": [
+        3.72,
+        0.2,
+        0.16
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -50,
+        52.19,
+        0.55
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -50,
+        52.19,
+        1.15
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -50,
+        52.19,
+        1.75
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -47.8,
+        52.14,
+        1.55
+      ],
+      "size": [
+        0.42,
+        0.1,
+        0.6
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Lamp",
+      "location": [
+        -50,
+        52.04,
+        2.67
+      ],
+      "size": [
+        0.55,
+        0.18,
+        0.14
+      ]
+    },
+    {
+      "kind": "light",
+      "shade": "amber",
+      "location": [
+        -50,
+        51.67,
+        2.6
+      ],
+      "watts": 180
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -32,
+        52.32,
+        1.32
+      ],
+      "size": [
+        3.25,
+        0.2,
+        2.64
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -33.75,
+        52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -30.25,
+        52.22,
+        1.35
+      ],
+      "size": [
+        0.22,
+        0.2,
+        2.7
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -32,
+        52.22,
+        2.78
+      ],
+      "size": [
+        3.72,
+        0.2,
+        0.16
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -32,
+        52.19,
+        0.55
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -32,
+        52.19,
+        1.15
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Steel",
+      "location": [
+        -32,
+        52.19,
+        1.75
+      ],
+      "size": [
+        3.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Hazard",
+      "location": [
+        -29.8,
+        52.14,
+        1.55
+      ],
+      "size": [
+        0.42,
+        0.1,
+        0.6
+      ]
+    },
+    {
+      "kind": "surface",
+      "material": "Lamp",
+      "location": [
+        -32,
+        52.04,
+        2.67
+      ],
+      "size": [
+        0.55,
+        0.18,
+        0.14
+      ]
+    },
+    {
+      "kind": "light",
+      "shade": "amber",
+      "location": [
+        -32,
+        51.67,
+        2.6
+      ],
+      "watts": 180
+    }
+  ]
+}

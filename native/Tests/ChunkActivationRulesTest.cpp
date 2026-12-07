@@ -33,4 +33,21 @@ int main()
     assert(Unloaded.Active.empty());
     assert(Unloaded.Activated.empty());
     assert((Unloaded.Deactivated == Ids{"signal-railway", "east-floodworks"}));
+
+    const auto FirstStreamStep = Nightfall::Chunks::Advance(
+        Ids{"quarantine-row"}, Ids{"east-floodworks", "signal-railway"}, 1);
+    assert((FirstStreamStep.Active == Ids{"east-floodworks"}));
+    assert((FirstStreamStep.Activated == Ids{"east-floodworks"}));
+    assert((FirstStreamStep.Deactivated == Ids{"quarantine-row"}));
+
+    const auto SecondStreamStep = Nightfall::Chunks::Advance(
+        FirstStreamStep.Active, Ids{"east-floodworks", "signal-railway"}, 1);
+    assert((SecondStreamStep.Active == Ids{"east-floodworks", "signal-railway"}));
+    assert((SecondStreamStep.Activated == Ids{"signal-railway"}));
+    assert(SecondStreamStep.Deactivated.empty());
+
+    const auto StableStream = Nightfall::Chunks::Advance(
+        SecondStreamStep.Active, Ids{"east-floodworks", "signal-railway"}, 1);
+    assert(StableStream.Activated.empty());
+    assert(StableStream.Deactivated.empty());
 }

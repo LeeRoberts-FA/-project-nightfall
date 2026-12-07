@@ -25,6 +25,7 @@
 
 namespace
 {
+constexpr std::size_t ChunkActivationsPerTick = 1;
 const FName Cube(TEXT("Cube"));
 const FName Asphalt(TEXT("Asphalt"));
 const FName Road(TEXT("RoadMark"));
@@ -388,7 +389,7 @@ void ABlackwaterWorld::ApplyChunkActivation(const TArray<const FBlackwaterChunk*
             Desired.push_back(Candidate->Id);
         }
     }
-    const auto Delta = Nightfall::Chunks::Reconcile(Current, Desired);
+    const auto Delta = Nightfall::Chunks::Advance(Current, Desired, ChunkActivationsPerTick);
     for (const FString& ChunkId : Delta.Deactivated)
     {
         SetChunkActive(ChunkId, false);

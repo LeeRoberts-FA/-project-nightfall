@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "InputActionValue.h"
+#include "NightfallClassRules.h"
 #include "NightfallCharacter.generated.h"
 
 class UAnimSequence;
@@ -33,8 +34,12 @@ public:
     bool IsFocusing() const { return bAim; }
     bool IsReloading() const { return bReloading; }
     float GetHealth() const { return Health; }
+    float GetMaxHealth() const;
     int32 GetCells() const { return Cells; }
     int32 GetReserve() const { return Reserve; }
+    FString GetClassName() const;
+    FString GetClassAbilityName() const;
+    bool IsClassAbilityReady() const { return bClassAbilityReady; }
     FString GetStatusMessage() const;
     void Reinforce(const FVector& Location);
     void Resupply();
@@ -60,12 +65,19 @@ private:
     void InteractPressed();
     void ContextPressed();
     void SwapShoulder();
+    void SelectAssault();
+    void SelectMedic();
+    void SelectHeavy();
+    void SelectScout();
+    void UseClassAbility();
     float GetGamepadLookGain() const;
 
     void UpdateMovement();
     void UpdateAnimation();
     void Discharge();
+    void FirePulseInDirection(const FVector& Direction);
     void FinishReload();
+    void ResetClassAbility();
 
     UFUNCTION(Server, Reliable)
     void ServerFire(bool bPressed);
@@ -73,6 +85,10 @@ private:
     void ServerReload();
     UFUNCTION(Server, Reliable)
     void ServerInteract(bool bReloadWithoutTarget);
+    UFUNCTION(Server, Reliable)
+    void ServerSelectClass(uint8 Role);
+    UFUNCTION(Server, Reliable)
+    void ServerUseClassAbility();
     UFUNCTION(Server, Reliable)
     void ServerAim(bool bPressed);
     UFUNCTION(Server, Reliable)
@@ -83,6 +99,8 @@ private:
     void OnRep_Health();
     UFUNCTION()
     void OnRep_Stance();
+    UFUNCTION()
+    void OnRep_ClassRole();
 
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<USpringArmComponent> CameraArm;
@@ -128,7 +146,7 @@ private:
     TObjectPtr<UMaterialInterface> PulseMaterial;
 
     UPROPERTY(ReplicatedUsing = OnRep_Health)
-    float Health = 100.f;
+    float Health = 120.f;
     UPROPERTY(Replicated)
     int32 Cells = 24;
     UPROPERTY(Replicated)
@@ -139,13 +157,19 @@ private:
     bool bAim = false;
     UPROPERTY(ReplicatedUsing = OnRep_Stance)
     bool bSprint = false;
+    UPROPERTY(ReplicatedUsing = OnRep_ClassRole)
+    uint8 ClassRole = static_cast<uint8>(Nightfall::Classes::Role::Assault);
+    UPROPERTY(Replicated)
+    bool bClassAbilityReady = true;
 
     FString Status;
     double StatusUntil = 0;
     double LastInteraction = -1;
     double NextPulse = 0;
     double ProtectedUntil = 0;
+    bool bIsFiring = false;
     float Shoulder = 1.f;
     FTimerHandle FireTimer;
     FTimerHandle ReloadTimer;
+    FTimerHandle ClassAbilityTimer;
 };

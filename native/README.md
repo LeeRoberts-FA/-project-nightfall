@@ -33,11 +33,17 @@ To recreate the art pack, run `python native/Tools/BuildNightfall.py art` with B
 | Jump | Space | Cross or A |
 | Sprint | Left Shift | Left stick click |
 | Focus and pulse | Right and left mouse buttons | Left and right triggers |
+| Select Assault, Medic, Heavy, Scout | F1, F2, F3, F4 | D-pad up, right, down, left |
+| Class ability | Q | Circle or B |
 | Recharge | R | Square or X away from an interaction target |
 | Survey, recover, extract | E | Square or X near a target |
 | Swap shoulders | V | R1 or right bumper |
 
 The server selects the Square action using the operative's position and expedition state. An obstructed interaction still takes precedence over recharging.
+
+## Operative roles
+
+Role selection is server-authoritative and replicates to the squad. Assault has 120 maximum health and a five-shot pulse fan that consumes five cells. Medic has 115 health and heals injured friendly operatives within 6 m by up to 65 health. Heavy has 165 health, moves and fires more slowly, and restores up to 50 of its own health. Scout has 100 health, moves faster, and dashes in its aim direction. Each successful class ability has a 16-second cooldown; the HUD reports readiness.
 
 The native game reads local controller tuning from the `[/Script/NightfallNative.NightfallCharacter]` section in `Game.ini`:
 

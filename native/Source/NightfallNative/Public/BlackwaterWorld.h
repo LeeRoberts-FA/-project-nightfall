@@ -9,6 +9,7 @@
 class UHierarchicalInstancedStaticMeshComponent;
 class UMaterialInterface;
 class UPointLightComponent;
+class USceneComponent;
 class UStaticMesh;
 
 UCLASS()
@@ -18,10 +19,18 @@ class NIGHTFALLNATIVE_API ABlackwaterWorld : public AActor
 
 public:
     ABlackwaterWorld();
+    virtual void Tick(float DeltaSeconds) override;
     void Build(const FBlackwaterData& Data);
+    void UpdateChunkActivation(double X, const TSet<FString>& InstalledDLCIds);
     void UpdateSignals(const Nightfall::Recon::Progress& Progress);
 
 private:
+    const FBlackwaterChunk* ChunkAt(double X) const;
+    void ApplyChunkActivation(const TArray<const FBlackwaterChunk*>& Candidates);
+    void BuildChunk(const FString& ChunkId);
+    void UnloadChunk(const FString& ChunkId);
+    void SetChunkActive(const FString& ChunkId, bool bActive);
+    void AddChunkComponent(const FString& ChunkId, USceneComponent* Component);
     void GroundAndRoads(const FBlackwaterData& Data);
     void Quarantine(const FBlackwaterData& Data);
     void IndustrialYard(const FBlackwaterData& Data);
@@ -50,10 +59,20 @@ private:
     TMap<FName, TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> Instances;
 
     UPROPERTY()
-    TArray<TObjectPtr<UPointLightComponent>> SurveyLights;
+    TMap<FString, TArray<TObjectPtr<USceneComponent>>> ChunkComponents;
+
+    UPROPERTY()
+    TMap<int32, TObjectPtr<UPointLightComponent>> SurveyLights;
 
     UPROPERTY()
     TObjectPtr<UPointLightComponent> ExtractionLight;
 
+    FBlackwaterData ChunkData;
+    Nightfall::Recon::Progress SignalProgress;
+    TArray<FString> ActiveChunkIds;
+    TMap<FName, FString> InstanceChunkIds;
+    TMap<FName, bool> InstanceCollision;
+    FString BuildingChunkId;
+    bool bBuildingPersistent = false;
     bool bBuilt = false;
 };

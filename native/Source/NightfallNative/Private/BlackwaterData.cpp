@@ -234,7 +234,7 @@ bool FBlackwaterData::Load(FBlackwaterData& Result)
         || !ChunkManifest->TryGetStringField(TEXT("mapId"), ManifestMapId) || ManifestMapId != Data.Id
         || !ChunkManifest->TryGetStringField(TEXT("units"), ChunkUnits) || ChunkUnits != TEXT("cm")
         || !ChunkManifest->TryGetStringField(TEXT("streamingStatus"), StreamingStatus)
-        || StreamingStatus != TEXT("manifest-only")
+        || StreamingStatus != TEXT("runtime-activated")
         || !ChunkManifest->TryGetObjectField(TEXT("activation"), Activation)
         || !(*Activation)->TryGetNumberField(TEXT("preloadDistance"), PreloadDistance)
         || !FMath::IsFinite(PreloadDistance) || PreloadDistance <= 0

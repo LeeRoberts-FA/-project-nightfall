@@ -52,7 +52,7 @@ class NativeProjectTest(unittest.TestCase):
         self.assertEqual(manifest["districtId"], self.data["id"])
         self.assertEqual(manifest["mapId"], self.data["id"])
         self.assertEqual(manifest["units"], self.data["units"])
-        self.assertEqual(manifest["streamingStatus"], "manifest-only")
+        self.assertEqual(manifest["streamingStatus"], "runtime-activated")
         self.assertEqual(manifest["activation"], {"preloadDistance": 1800})
         package_rules = manifest["packageRules"]
         self.assertEqual(package_rules["baseRoot"], "/Game/Nightfall/Maps/Chunks/")

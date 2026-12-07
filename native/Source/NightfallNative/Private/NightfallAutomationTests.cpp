@@ -80,6 +80,20 @@ bool FNightfallBlackwaterDataTest::RunTest(const FString& Parameters)
     }
     const TArray<const FBlackwaterChunk*> MidpointCandidates = Data.ChunksToActivate(2500, NoDLCs);
     TestEqual(TEXT("A chunk midpoint activates only its owner"), MidpointCandidates.Num(), 1);
+    const TArray<const FBlackwaterChunk*> PlayerAndPatrolCandidates =
+        Data.ChunksToActivate(TArray<double>{9000, 6800}, NoDLCs);
+    TestEqual(TEXT("A patrol retains its chunk when all players move beyond the preload range"),
+        PlayerAndPatrolCandidates.Num(), 2);
+    if (PlayerAndPatrolCandidates.Num() == 2)
+    {
+        TestEqual(TEXT("A distant player's chunk remains active"),
+            PlayerAndPatrolCandidates[1]->Id, FString(TEXT("signal-railway")));
+        TestEqual(TEXT("The patrol's chunk remains active"),
+            PlayerAndPatrolCandidates[0]->Id, FString(TEXT("east-floodworks")));
+    }
+    const TArray<const FBlackwaterChunk*> SplitSquadCandidates =
+        Data.ChunksToActivate(TArray<double>{-10000, 9000}, NoDLCs);
+    TestEqual(TEXT("Chunks occupied by both co-op players are retained"), SplitSquadCandidates.Num(), 2);
     const TArray<const FBlackwaterChunk*> BoundaryCandidates = Data.ChunksToActivate(-1000, NoDLCs);
     TestEqual(TEXT("The preload window includes the adjacent chunk"), BoundaryCandidates.Num(), 2);
     if (BoundaryCandidates.Num() == 2)

@@ -760,6 +760,29 @@ TArray<const FBlackwaterChunk*> FBlackwaterData::ChunksToActivate(double X,
     return Candidates;
 }
 
+TArray<const FBlackwaterChunk*> FBlackwaterData::ChunksToActivate(
+    const TArray<double>& InterestXPositions, const TSet<FString>& InstalledDLCIds) const
+{
+    TSet<FString> DesiredIds;
+    for (double X : InterestXPositions)
+    {
+        for (const FBlackwaterChunk* Candidate : ChunksToActivate(X, InstalledDLCIds))
+        {
+            DesiredIds.Add(Candidate->Id);
+        }
+    }
+
+    TArray<const FBlackwaterChunk*> Candidates;
+    for (const FBlackwaterChunk& Chunk : Chunks)
+    {
+        if (DesiredIds.Contains(Chunk.Id))
+        {
+            Candidates.Add(&Chunk);
+        }
+    }
+    return Candidates;
+}
+
 FString FBlackwaterData::DistrictAt(double X) const
 {
     for (int32 Index = Districts.Num() - 1; Index >= 0; --Index)

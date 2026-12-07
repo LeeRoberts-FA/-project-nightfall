@@ -14,10 +14,11 @@
 #include "Engine/SkyLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
-#include "GameFramework/Pawn.h"
-#include "GameFramework/PlayerController.h"
+#include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
 #include "ChunkActivationRules.h"
+#include "NightfallCharacter.h"
+#include "NightfallHostile.h"
 
 #include <cstddef>
 #include <vector>
@@ -54,37 +55,17 @@ ABlackwaterWorld::ABlackwaterWorld()
 void ABlackwaterWorld::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    TSet<FString> DesiredIds;
     const TSet<FString> NoInstalledDLCs;
-    bool bHasPlayer = false;
-    for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+    TArray<double> InterestXPositions;
+    for (TActorIterator<ANightfallCharacter> It(GetWorld()); It; ++It)
     {
-        const APlayerController* Controller = It->Get();
-        const APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
-        if (!Pawn)
-        {
-            continue;
-        }
-        bHasPlayer = true;
-        const double X = Pawn->GetActorLocation().X;
-        for (const FBlackwaterChunk* Candidate : ChunkData.ChunksToActivate(X, NoInstalledDLCs))
-        {
-            DesiredIds.Add(Candidate->Id);
-        }
+        InterestXPositions.Add(It->GetActorLocation().X);
     }
-    if (!bHasPlayer)
+    for (TActorIterator<ANightfallHostile> It(GetWorld()); It; ++It)
     {
-        return;
+        InterestXPositions.Add(It->GetActorLocation().X);
     }
-    TArray<const FBlackwaterChunk*> Desired;
-    for (const FBlackwaterChunk& Chunk : ChunkData.Chunks)
-    {
-        if (DesiredIds.Contains(Chunk.Id))
-        {
-            Desired.Add(&Chunk);
-        }
-    }
-    ApplyChunkActivation(Desired);
+    ApplyChunkActivation(ChunkData.ChunksToActivate(InterestXPositions, NoInstalledDLCs));
 }
 
 UStaticMesh* ABlackwaterWorld::MeshFor(FName Name)

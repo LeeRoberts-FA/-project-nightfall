@@ -1,15 +1,54 @@
 """Verify authored data and import inputs without needing Unreal installed."""
+import hashlib
 import itertools
 import json
 from pathlib import Path
 import struct
 import sys
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 import wave
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Tools"))
-from BuildNightfall import ART, verify_art
+from BuildNightfall import ART, digest, editor_tests, verify_art
+
+
+class BuildInputDigestTest(unittest.TestCase):
+    def test_sha256_matches_for_empty_and_multichunk_binary_inputs(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "mesh.fbx"
+            for payload in (b"", bytes(range(256)) * 8193):
+                with self.subTest(size=len(payload)):
+                    path.write_bytes(payload)
+                    self.assertEqual(digest(path), hashlib.sha256(payload).hexdigest())
+
+
+class UnrealAutomationReportTest(unittest.TestCase):
+    def test_accepts_both_encodings_without_accepting_failed_or_incomplete_runs(self):
+        for encoding in ("utf-8", "utf-8-sig"):
+            for counts in (
+                {"succeeded": 2, "failed": 0, "notRun": 0},
+                {"succeeded": 2, "failed": 1, "notRun": 0},
+                {"succeeded": 2, "failed": 0, "notRun": 1},
+                {"succeeded": 1, "failed": 0, "notRun": 0},
+            ):
+                with self.subTest(encoding=encoding, counts=counts), TemporaryDirectory() as folder:
+                    root = Path(folder)
+
+                    def write_report(*args):
+                        index = root / "Saved" / "Automation" / "index.json"
+                        index.parent.mkdir(parents=True)
+                        index.write_text(json.dumps(counts), encoding=encoding)
+
+                    with patch("BuildNightfall.ROOT", root), patch("BuildNightfall.editor_path"), \
+                            patch("BuildNightfall.run", side_effect=write_report):
+                        if counts == {"succeeded": 2, "failed": 0, "notRun": 0}:
+                            editor_tests(root)
+                        else:
+                            with self.assertRaisesRegex(RuntimeError, "did not pass"):
+                                editor_tests(root)
 
 
 class NativeProjectTest(unittest.TestCase):

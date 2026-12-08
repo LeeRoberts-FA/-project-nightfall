@@ -38,8 +38,11 @@ def required_program(name, override=None):
 
 
 def digest(path):
+    checksum = hashlib.sha256()
     with path.open("rb") as file:
-        return hashlib.file_digest(file, "sha256").hexdigest()
+        for chunk in iter(lambda: file.read(1024 * 1024), b""):
+            checksum.update(chunk)
+    return checksum.hexdigest()
 
 
 def art_recipe():
@@ -148,7 +151,7 @@ def editor_tests(engine):
         "-TestExit=Automation Test Queue Empty", f"-ReportExportPath={report}")
     if not index.is_file():
         raise RuntimeError(f"Unreal did not write an automation report to {report}.")
-    result = json.loads(index.read_text(encoding="utf-8"))
+    result = json.loads(index.read_text(encoding="utf-8-sig"))
     passed = result.get("succeeded", 0) + result.get("succeededWithWarnings", 0)
     if result.get("failed", 0) or result.get("notRun", 0) or passed < 2:
         raise RuntimeError(f"Unreal automation did not pass the Blackwater tests. See {index}.")

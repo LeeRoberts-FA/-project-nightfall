@@ -1,15 +1,27 @@
 """Verify authored data and import inputs without needing Unreal installed."""
+import hashlib
 import itertools
 import json
 from pathlib import Path
 import struct
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 import wave
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Tools"))
-from BuildNightfall import ART, verify_art
+from BuildNightfall import ART, digest, verify_art
+
+
+class BuildInputDigestTest(unittest.TestCase):
+    def test_sha256_matches_for_empty_and_multichunk_binary_inputs(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "mesh.fbx"
+            for payload in (b"", bytes(range(256)) * 8193):
+                with self.subTest(size=len(payload)):
+                    path.write_bytes(payload)
+                    self.assertEqual(digest(path), hashlib.sha256(payload).hexdigest())
 
 
 class NativeProjectTest(unittest.TestCase):

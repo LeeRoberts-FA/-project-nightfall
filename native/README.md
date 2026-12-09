@@ -69,6 +69,18 @@ python native/Tools/BuildNightfall.py play --engine "C:\Program Files\Epic Games
 
 The staging tool checks the vendor descriptors and extracts only DLSS and its Streamline NGX dependency outside Git. The runtime uses NVIDIA's support query and the Quality mode's recommended screen percentage, with the standard Unreal upscaler as the fallback if the feature is unavailable. Check the session log and trace to confirm activation on the target PC. [Official NVIDIA Unreal plugin](https://developer.nvidia.com/rtx/dlss).
 
+### Optional AMD TetCage asset evaluation
+
+The Nightfall build tool can run AMD's zlib-licensed [TetCageAPI](https://github.com/GPUOpen-LibrariesAndSDKs/AMDWorldMotionResearch-SDK) offline on a triangulated OBJ exported from Blender or Unreal. It builds a CPU cage and optionally evaluates one OBJ animation frame with the same vertex order and triangle indices. No SDK files are vendored or downloaded by the tool, and the shipping build, Unreal renderer and cooked assets are unchanged.
+
+Use the SDK at commit `00a7976a43b7a26fd7f455ea043679f4fc8ea6e2` and retain its license notice. Use a C++17 compiler on Linux, or run from an x64 Visual Studio Developer shell on Windows. The Unreal Editor need not be open.
+
+```text
+python native/Tools/BuildNightfall.py tetcage --tetcage-sdk PATH_TO_AMD_CHECKOUT --tetcage-rest foliage-rest.obj --tetcage-frame foliage-frame.obj --output foliage-cage.json
+```
+
+Omit `--tetcage-frame` for a static mesh. The optional output is a new JSON file containing cage positions, zero-based tetrahedron indices, provenance, and timing. It is evaluation data, not a renderable asset: there is no clipping, skinning or ray-tracing playback in this pass. Before considering a runtime integration, compare deformation against the source and measure frame time and acceleration-structure memory on ray-tracing-capable hardware.
+
 ## Validation
 
 ```bash

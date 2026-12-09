@@ -8,6 +8,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import tempfile
 from datetime import datetime
 
 from StageNvidiaDLSS import stage as stage_dlss
@@ -222,9 +223,63 @@ def play(engine, args):
         f"-NightfallThreat={args.threat}", *command)
 
 
+# Baseline reviewed against this exact upstream commit; no fetch, install or cook.
+TETCAGE_REVISION = "00a7976a43b7a26fd7f455ea043679f4fc8ea6e2"
+
+
+def probe_tetcage(args):
+    if args.tetcage_sdk is None or args.tetcage_rest is None:
+        raise ValueError("tetcage needs --tetcage-sdk and --tetcage-rest")
+    sdk = args.tetcage_sdk.resolve(strict=True)
+
+    def git(*command):
+        return subprocess.check_output(
+            ["git", "-C", str(sdk), *command], text=True, timeout=15
+        ).strip()
+
+    if git("rev-parse", "HEAD") != TETCAGE_REVISION or git(
+        "status", "--porcelain", "--untracked-files=all", "--", "include"
+    ):
+        raise ValueError("Use the pinned AMD SDK revision with unchanged include files")
+    meshes = [args.tetcage_rest]
+    if args.tetcage_frame is not None:
+        meshes.append(args.tetcage_frame)
+    paths = [p.resolve(strict=True) for p in meshes]
+    if any(p.suffix.lower() != ".obj" or not p.is_file() or p.stat().st_size > 8 * 1024**2 for p in paths):
+        raise ValueError("Provide regular .obj files no larger than 8 MiB each")
+    compiler = required_program("cl" if WINDOWS else "c++", args.tetcage_compiler)
+    source = ROOT / "Tools" / "TetCageProbe.cpp"
+    headers = sdk / "include"
+    with tempfile.TemporaryDirectory(prefix="nightfall-tetcage-") as work:
+        exe = Path(work) / ("TetCageProbe.exe" if WINDOWS else "TetCageProbe")
+        if WINDOWS:
+            flags = ["/nologo", "/std:c++17", "/EHsc", "/O2", f"/I{headers}", f"/Fe{exe}"]
+        else:
+            flags = ["-std=c++17", "-O2", "-pthread", "-I", str(headers), "-o", str(exe)]
+        subprocess.run([str(compiler), *flags, str(source)], cwd=work, check=True, timeout=120)
+        output = subprocess.check_output([str(exe), *map(str, paths)], text=True, cwd=work, timeout=60)
+        report = json.loads(output)
+        report["sdk_revision"] = TETCAGE_REVISION
+        geometry = {key: report.pop(key) for key in ("rest_positions", "frame_positions", "tet_indices")}
+        if args.output:
+            if args.output.suffix.lower() != ".json":
+                raise ValueError("Use a new .json path for --output")
+            artifact = {
+                "schema": 1,
+                "inputs_sha256": [digest(path) for path in paths],
+                **report,
+                **geometry,
+            }
+            payload = json.dumps(artifact, sort_keys=True, allow_nan=False) + "\n"
+            with args.output.open("x", encoding="utf-8") as destination:
+                destination.write(payload)
+        print(json.dumps(report, sort_keys=True, allow_nan=False))
+
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("art", "prepare", "package", "play"))
+    parser.add_argument("command", choices=("art", "prepare", "package", "play", "tetcage"))
     parser.add_argument("--engine", type=Path)
     parser.add_argument("--blender", type=Path)
     parser.add_argument("--art-inputs", type=Path)
@@ -240,12 +295,18 @@ def main():
     parser.add_argument("--port", type=int, default=7777)
     parser.add_argument("--trace", action="store_true")
     parser.add_argument("--fresh", action="store_true", help="Play without reading or writing the saved checkpoint.")
+    parser.add_argument("--tetcage-sdk", type=Path, help="Local pinned AMD SDK checkout.")
+    parser.add_argument("--tetcage-rest", type=Path, help="Unreal/Blender triangulated rest OBJ.")
+    parser.add_argument("--tetcage-frame", type=Path, help="Optional matching-topology OBJ frame.")
+    parser.add_argument("--tetcage-compiler", type=Path, help="Optional C++ compiler path (cl on Windows).")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("--port must be between 1 and 65535.")
     try:
         if args.command == "art":
             create_art(args.blender, args.rebuild_art)
+        elif args.command == "tetcage":
+            probe_tetcage(args)
         else:
             engine = engine_root(args.engine)
             if args.command == "prepare":
@@ -254,7 +315,7 @@ def main():
                 package(engine, args)
             else:
                 play(engine, args)
-    except (OSError, RuntimeError, ValueError, KeyError, ImportError, subprocess.CalledProcessError) as error:
+    except (OSError, RuntimeError, ValueError, KeyError, ImportError, subprocess.SubprocessError) as error:
         print(f"Nightfall: {error}", file=sys.stderr)
         return 1
     return 0

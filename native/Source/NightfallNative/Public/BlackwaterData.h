@@ -132,5 +132,7 @@ struct FBlackwaterData
         const TSet<FString>& InstalledDLCIds) const;
     const FBlackwaterBiome* BiomeAt(const FString& ProvinceId, const FVector2D& Point) const;
     TArray<const FBlackwaterChunk*> ChunksToActivate(double X, const TSet<FString>& InstalledDLCIds) const;
+    TArray<const FBlackwaterChunk*> ChunksToActivate(const TArray<double>& InterestXPositions,
+        const TSet<FString>& InstalledDLCIds) const;
     FString DistrictAt(double X) const;
 };

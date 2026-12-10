@@ -14,10 +14,18 @@
 #include "Engine/SkyLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
+#include "ChunkActivationRules.h"
+#include "NightfallCharacter.h"
+#include "NightfallHostile.h"
+
+#include <cstddef>
+#include <vector>
 
 namespace
 {
+constexpr std::size_t ChunkActivationsPerTick = 1;
 const FName Cube(TEXT("Cube"));
 const FName Asphalt(TEXT("Asphalt"));
 const FName Road(TEXT("RoadMark"));
@@ -41,6 +49,24 @@ ABlackwaterWorld::ABlackwaterWorld()
     RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("DistrictRoot"));
     RootComponent->SetMobility(EComponentMobility::Static);
     bReplicates = false;
+    PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.TickInterval = .25f;
+}
+
+void ABlackwaterWorld::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    const TSet<FString> NoInstalledDLCs;
+    TArray<double> InterestXPositions;
+    for (TActorIterator<ANightfallCharacter> It(GetWorld()); It; ++It)
+    {
+        InterestXPositions.Add(It->GetActorLocation().X);
+    }
+    for (TActorIterator<ANightfallHostile> It(GetWorld()); It; ++It)
+    {
+        InterestXPositions.Add(It->GetActorLocation().X);
+    }
+    ApplyChunkActivation(ChunkData.ChunksToActivate(InterestXPositions, NoInstalledDLCs));
 }
 
 UStaticMesh* ABlackwaterWorld::MeshFor(FName Name)
@@ -80,12 +106,24 @@ UMaterialInterface* ABlackwaterWorld::MaterialFor(FName Name)
 void ABlackwaterWorld::Place(FName Name, FName Material, const FVector& Center, const FVector& Size,
     const FRotator& Rotation, bool bCollision)
 {
+    const FBlackwaterChunk* OwnerChunk = bBuildingPersistent ? nullptr : ChunkAt(Center.X);
+    if (!bBuildingPersistent && !OwnerChunk)
+    {
+        UE_LOG(LogTemp, Error, TEXT("Blackwater geometry at X=%.1f has no chunk owner"), Center.X);
+        return;
+    }
+    if (OwnerChunk && OwnerChunk->Id != BuildingChunkId)
+    {
+        return;
+    }
     UStaticMesh* Mesh = MeshFor(Name);
     if (!Mesh)
     {
         return;
     }
-    const FName Bucket(*FString::Printf(TEXT("%s_%s_%d"), *Name.ToString(), *Material.ToString(), bCollision));
+    const FString ChunkId = OwnerChunk ? OwnerChunk->Id : FString(TEXT("persistent"));
+    const FName Bucket(*FString::Printf(TEXT("%s_%s_%d_%s"), *Name.ToString(), *Material.ToString(),
+        bCollision, *ChunkId));
     TObjectPtr<UHierarchicalInstancedStaticMeshComponent>& Batch = Instances.FindOrAdd(Bucket);
     if (!Batch)
     {
@@ -96,10 +134,17 @@ void ABlackwaterWorld::Place(FName Name, FName Material, const FVector& Center, 
         Batch->SetStaticMesh(Mesh);
         Batch->SetCollisionProfileName(bCollision ? FName(TEXT("BlockAll")) : FName(TEXT("NoCollision")));
         Batch->SetCanEverAffectNavigation(false);
+        if (OwnerChunk)
+        {
+            AddChunkComponent(ChunkId, Batch);
+            Batch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        }
         if (!Material.IsNone())
         {
             Batch->SetMaterial(0, MaterialFor(Material));
         }
+        InstanceChunkIds.Add(Bucket, ChunkId);
+        InstanceCollision.Add(Bucket, bCollision);
     }
     const FBoxSphereBounds Bounds = Mesh->GetBounds();
     const FVector Extents = Bounds.BoxExtent * 2;
@@ -126,10 +171,24 @@ UPointLightComponent* ABlackwaterWorld::Lamp(const FVector& Position, const FLin
     {
         return nullptr;
     }
+    const FBlackwaterChunk* OwnerChunk = bBuildingPersistent ? nullptr : ChunkAt(Position.X);
+    if (!bBuildingPersistent && !OwnerChunk)
+    {
+        UE_LOG(LogTemp, Error, TEXT("Blackwater light at X=%.1f has no chunk owner"), Position.X);
+        return nullptr;
+    }
+    if (OwnerChunk && OwnerChunk->Id != BuildingChunkId)
+    {
+        return nullptr;
+    }
     UPointLightComponent* Light = NewObject<UPointLightComponent>(this);
     AddInstanceComponent(Light);
     Light->SetupAttachment(RootComponent);
     Light->SetRelativeLocation(Position);
+    if (OwnerChunk)
+    {
+        AddChunkComponent(OwnerChunk->Id, Light);
+    }
     Light->SetIntensityUnits(ELightUnits::Lumens);
     Light->SetIntensity(Intensity);
     Light->SetLightColor(Color);
@@ -146,10 +205,24 @@ void ABlackwaterWorld::Sign(const FText& Text, const FVector& Position, double Y
     {
         return;
     }
+    const FBlackwaterChunk* OwnerChunk = bBuildingPersistent ? nullptr : ChunkAt(Position.X);
+    if (!bBuildingPersistent && !OwnerChunk)
+    {
+        UE_LOG(LogTemp, Error, TEXT("Blackwater sign at X=%.1f has no chunk owner"), Position.X);
+        return;
+    }
+    if (OwnerChunk && OwnerChunk->Id != BuildingChunkId)
+    {
+        return;
+    }
     UTextRenderComponent* Lettering = NewObject<UTextRenderComponent>(this);
     AddInstanceComponent(Lettering);
     Lettering->SetupAttachment(RootComponent);
     Lettering->SetRelativeLocation(Position);
+    if (OwnerChunk)
+    {
+        AddChunkComponent(OwnerChunk->Id, Lettering);
+    }
     Lettering->SetRelativeRotation(FRotator(0, Yaw, 0));
     Lettering->SetText(Text);
     Lettering->SetHorizontalAlignment(EHTA_Center);
@@ -165,16 +238,176 @@ void ABlackwaterWorld::Build(const FBlackwaterData& Data)
         return;
     }
     bBuilt = true;
+    ChunkData = Data;
+    bBuildingPersistent = true;
     GroundAndRoads(Data);
-    Quarantine(Data);
-    IndustrialYard(Data);
-    RailDistrict(Data);
-    Landmarks(Data);
+    bBuildingPersistent = false;
     for (const auto& [Key, Batch] : Instances)
     {
         Batch->RegisterComponent();
     }
+    UpdateChunkActivation(Data.Spawn.X, {});
     Lighting();
+}
+
+const FBlackwaterChunk* ABlackwaterWorld::ChunkAt(double X) const
+{
+    return ChunkData.ChunkAt(X);
+}
+
+void ABlackwaterWorld::AddChunkComponent(const FString& ChunkId, USceneComponent* Component)
+{
+    Component->SetVisibility(false, true);
+    Component->SetHiddenInGame(true, true);
+    ChunkComponents.FindOrAdd(ChunkId).Add(Component);
+}
+
+void ABlackwaterWorld::BuildChunk(const FString& ChunkId)
+{
+    if (ChunkComponents.Contains(ChunkId))
+    {
+        return;
+    }
+    if (!ChunkData.Chunks.ContainsByPredicate([&ChunkId](const FBlackwaterChunk& Chunk)
+        { return Chunk.Id == ChunkId; }))
+    {
+        UE_LOG(LogTemp, Error, TEXT("Cannot build unknown Blackwater chunk '%s'"), *ChunkId);
+        return;
+    }
+
+    BuildingChunkId = ChunkId;
+    Quarantine(ChunkData);
+    IndustrialYard(ChunkData);
+    RailDistrict(ChunkData);
+    Landmarks(ChunkData);
+    BuildingChunkId.Empty();
+    for (const auto& [Bucket, Batch] : Instances)
+    {
+        if (InstanceChunkIds.FindRef(Bucket) == ChunkId)
+        {
+            Batch->RegisterComponent();
+        }
+    }
+    UpdateSignals(SignalProgress);
+}
+
+void ABlackwaterWorld::UnloadChunk(const FString& ChunkId)
+{
+    if (TArray<TObjectPtr<USceneComponent>>* Components = ChunkComponents.Find(ChunkId))
+    {
+        for (USceneComponent* Component : *Components)
+        {
+            if (Component)
+            {
+                Component->DestroyComponent();
+            }
+        }
+    }
+    ChunkComponents.Remove(ChunkId);
+
+    TArray<FName> BucketsToRemove;
+    for (const TPair<FName, FString>& Instance : InstanceChunkIds)
+    {
+        if (Instance.Value == ChunkId)
+        {
+            BucketsToRemove.Add(Instance.Key);
+        }
+    }
+    for (const FName& Bucket : BucketsToRemove)
+    {
+        Instances.Remove(Bucket);
+        InstanceChunkIds.Remove(Bucket);
+        InstanceCollision.Remove(Bucket);
+    }
+
+    for (int32 Index = 0; Index < ChunkData.Sites.Num(); ++Index)
+    {
+        const FBlackwaterChunk* Owner = ChunkAt(ChunkData.Sites[Index].Location.X);
+        if (Owner && Owner->Id == ChunkId)
+        {
+            SurveyLights.Remove(Index);
+        }
+    }
+    const FBlackwaterChunk* ExtractionOwner = ChunkAt(ChunkData.Extraction.Location.X);
+    if (ExtractionOwner && ExtractionOwner->Id == ChunkId)
+    {
+        ExtractionLight = nullptr;
+    }
+}
+
+void ABlackwaterWorld::SetChunkActive(const FString& ChunkId, bool bActive)
+{
+    if (bActive)
+    {
+        BuildChunk(ChunkId);
+    }
+    else
+    {
+        UnloadChunk(ChunkId);
+        return;
+    }
+    if (TArray<TObjectPtr<USceneComponent>>* Components = ChunkComponents.Find(ChunkId))
+    {
+        for (USceneComponent* Component : *Components)
+        {
+            if (Component)
+            {
+                Component->SetVisibility(bActive, true);
+                Component->SetHiddenInGame(!bActive, true);
+            }
+        }
+    }
+    for (const TPair<FName, FString>& Instance : InstanceChunkIds)
+    {
+        if (Instance.Value != ChunkId)
+        {
+            continue;
+        }
+        if (TObjectPtr<UHierarchicalInstancedStaticMeshComponent>* Batch = Instances.Find(Instance.Key))
+        {
+            const bool bCollision = InstanceCollision.FindRef(Instance.Key);
+            (*Batch)->SetCollisionEnabled(bActive && bCollision
+                ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+        }
+    }
+}
+
+void ABlackwaterWorld::ApplyChunkActivation(const TArray<const FBlackwaterChunk*>& Candidates)
+{
+    std::vector<FString> Current;
+    std::vector<FString> Desired;
+    Current.reserve(static_cast<std::size_t>(ActiveChunkIds.Num()));
+    Desired.reserve(static_cast<std::size_t>(Candidates.Num()));
+    for (const FString& ChunkId : ActiveChunkIds)
+    {
+        Current.push_back(ChunkId);
+    }
+    for (const FBlackwaterChunk* Candidate : Candidates)
+    {
+        if (Candidate)
+        {
+            Desired.push_back(Candidate->Id);
+        }
+    }
+    const auto Delta = Nightfall::Chunks::Advance(Current, Desired, ChunkActivationsPerTick);
+    for (const FString& ChunkId : Delta.Deactivated)
+    {
+        SetChunkActive(ChunkId, false);
+    }
+    for (const FString& ChunkId : Delta.Activated)
+    {
+        SetChunkActive(ChunkId, true);
+    }
+    ActiveChunkIds.Reset();
+    for (const FString& ChunkId : Delta.Active)
+    {
+        ActiveChunkIds.Add(ChunkId);
+    }
+}
+
+void ABlackwaterWorld::UpdateChunkActivation(double X, const TSet<FString>& InstalledDLCIds)
+{
+    ApplyChunkActivation(ChunkData.ChunksToActivate(X, InstalledDLCIds));
 }
 
 void ABlackwaterWorld::GroundAndRoads(const FBlackwaterData& Data)
@@ -336,8 +569,13 @@ void ABlackwaterWorld::Landmarks(const FBlackwaterData& Data)
     for (int32 Index = 0; Index < Data.Sites.Num(); ++Index)
     {
         const FVector Origin = Data.Sites[Index].Location;
-        Kit(TEXT("SurveyTerminal"), Origin + FVector(0, 0, -11), FVector(130, 90, 135), Index == 1 ? -90 : 90);
-        SurveyLights.Add(Lamp(Origin + FVector(0, 0, 146), SignalGold, 1650, 520));
+        const FBlackwaterChunk* OwnerChunk = ChunkAt(Origin.X);
+        if (OwnerChunk && OwnerChunk->Id == BuildingChunkId)
+        {
+            Kit(TEXT("SurveyTerminal"), Origin + FVector(0, 0, -11), FVector(130, 90, 135),
+                Index == 1 ? -90 : 90);
+            SurveyLights.Add(Index, Lamp(Origin + FVector(0, 0, 146), SignalGold, 1650, 520));
+        }
     }
     for (const FBlackwaterSite& Cache : Data.Caches)
     {
@@ -346,11 +584,15 @@ void ABlackwaterWorld::Landmarks(const FBlackwaterData& Data)
     }
 
     const FVector Pad = Data.Extraction.Location;
-    Box(Concrete, Pad + FVector(0, 0, -25), FVector(850, 840, 53));
-    Kit(TEXT("EvacPad"), Pad + FVector(0, 0, -16), FVector(816, 813, 83));
-    Sign(NSLOCTEXT("Nightfall", "EvacName", "EVACUATION PAD"), Pad + FVector(0, -445, 219),
-        -90, 61, FColor(218, 241, 225));
-    ExtractionLight = Lamp(Pad + FVector(0, 0, 365), QuietBlue, 4600, 1420, true);
+    const FBlackwaterChunk* ExtractionOwner = ChunkAt(Pad.X);
+    if (ExtractionOwner && ExtractionOwner->Id == BuildingChunkId)
+    {
+        Box(Concrete, Pad + FVector(0, 0, -25), FVector(850, 840, 53));
+        Kit(TEXT("EvacPad"), Pad + FVector(0, 0, -16), FVector(816, 813, 83));
+        Sign(NSLOCTEXT("Nightfall", "EvacName", "EVACUATION PAD"), Pad + FVector(0, -445, 219),
+            -90, 61, FColor(218, 241, 225));
+        ExtractionLight = Lamp(Pad + FVector(0, 0, 365), QuietBlue, 4600, 1420, true);
+    }
 }
 
 void ABlackwaterWorld::Lighting()
@@ -403,11 +645,12 @@ void ABlackwaterWorld::Lighting()
 
 void ABlackwaterWorld::UpdateSignals(const Nightfall::Recon::Progress& Progress)
 {
-    for (int32 Index = 0; Index < SurveyLights.Num(); ++Index)
+    SignalProgress = Progress;
+    for (int32 Index = 0; Index < Nightfall::Recon::SiteCount; ++Index)
     {
-        if (UPointLightComponent* Light = SurveyLights[Index])
+        if (const TObjectPtr<UPointLightComponent>* Light = SurveyLights.Find(Index); Light && *Light)
         {
-            Light->SetLightColor(Progress.HasSurvey(static_cast<uint8>(Index)) ? SignalGreen : SignalGold);
+            (*Light)->SetLightColor(Progress.HasSurvey(static_cast<uint8>(Index)) ? SignalGreen : SignalGold);
         }
     }
     if (ExtractionLight)

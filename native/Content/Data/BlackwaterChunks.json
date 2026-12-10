@@ -3,7 +3,7 @@
   "districtId": "blackwater-signal",
   "mapId": "blackwater-signal",
   "units": "cm",
-  "streamingStatus": "manifest-only",
+  "streamingStatus": "runtime-activated",
   "activation": {
     "preloadDistance": 1800
   },

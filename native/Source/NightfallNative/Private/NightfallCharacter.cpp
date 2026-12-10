@@ -15,6 +15,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/DamageType.h"
 #include "GameFramework/PlayerController.h"
+#include "EngineUtils.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
@@ -32,7 +33,6 @@ namespace
 {
 constexpr int32 Magazine = 24;
 constexpr int32 MaxReserve = 168;
-constexpr float PulseInterval = .14f;
 constexpr float ReloadSeconds = 1.46f;
 constexpr double PulseRange = 8000;
 }
@@ -206,6 +206,16 @@ void ANightfallCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
     Input->BindAction(Button({}, EKeys::Gamepad_FaceButton_Left), ETriggerEvent::Started,
         this, &ANightfallCharacter::ContextPressed);
     Input->BindAction(Button(EKeys::V, EKeys::Gamepad_RightShoulder), ETriggerEvent::Started, this, &ANightfallCharacter::SwapShoulder);
+    Input->BindAction(Button(EKeys::F1, EKeys::Gamepad_DPad_Up), ETriggerEvent::Started,
+        this, &ANightfallCharacter::SelectAssault);
+    Input->BindAction(Button(EKeys::F2, EKeys::Gamepad_DPad_Right), ETriggerEvent::Started,
+        this, &ANightfallCharacter::SelectMedic);
+    Input->BindAction(Button(EKeys::F3, EKeys::Gamepad_DPad_Down), ETriggerEvent::Started,
+        this, &ANightfallCharacter::SelectHeavy);
+    Input->BindAction(Button(EKeys::F4, EKeys::Gamepad_DPad_Left), ETriggerEvent::Started,
+        this, &ANightfallCharacter::SelectScout);
+    Input->BindAction(Button(EKeys::Q, EKeys::Gamepad_FaceButton_Right), ETriggerEvent::Started,
+        this, &ANightfallCharacter::UseClassAbility);
     FModifyContextOptions Options;
     Options.bIgnoreAllPressedKeysUntilRelease = true;
     Subsystem->AddMappingContext(Mapping, 0, Options);
@@ -220,6 +230,37 @@ void ANightfallCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
     DOREPLIFETIME(ANightfallCharacter, bReloading);
     DOREPLIFETIME(ANightfallCharacter, bAim);
     DOREPLIFETIME(ANightfallCharacter, bSprint);
+    DOREPLIFETIME(ANightfallCharacter, ClassRole);
+    DOREPLIFETIME(ANightfallCharacter, bClassAbilityReady);
+}
+
+float ANightfallCharacter::GetMaxHealth() const
+{
+    return Nightfall::Classes::GetTuning(static_cast<Nightfall::Classes::Role>(ClassRole)).MaxHealth;
+}
+
+FString ANightfallCharacter::GetClassName() const
+{
+    switch (static_cast<Nightfall::Classes::Role>(ClassRole))
+    {
+        case Nightfall::Classes::Role::Assault: return TEXT("ASSAULT");
+        case Nightfall::Classes::Role::Medic: return TEXT("MEDIC");
+        case Nightfall::Classes::Role::Heavy: return TEXT("HEAVY");
+        case Nightfall::Classes::Role::Scout: return TEXT("SCOUT");
+    }
+    return TEXT("ASSAULT");
+}
+
+FString ANightfallCharacter::GetClassAbilityName() const
+{
+    switch (static_cast<Nightfall::Classes::Role>(ClassRole))
+    {
+        case Nightfall::Classes::Role::Assault: return TEXT("PULSE FAN");
+        case Nightfall::Classes::Role::Medic: return TEXT("SQUAD HEAL");
+        case Nightfall::Classes::Role::Heavy: return TEXT("FIELD REPAIR");
+        case Nightfall::Classes::Role::Scout: return TEXT("EVASIVE DASH");
+    }
+    return TEXT("PULSE FAN");
 }
 
 void ANightfallCharacter::MoveForward(const FInputActionValue& Value)
@@ -270,6 +311,135 @@ void ANightfallCharacter::SprintReleased() { bSprint = false; UpdateMovement(); 
 void ANightfallCharacter::InteractPressed() { ServerInteract(false); }
 void ANightfallCharacter::ContextPressed() { ServerInteract(true); }
 void ANightfallCharacter::SwapShoulder() { Shoulder *= -1; }
+void ANightfallCharacter::SelectAssault() { ServerSelectClass(static_cast<uint8>(Nightfall::Classes::Role::Assault)); }
+void ANightfallCharacter::SelectMedic() { ServerSelectClass(static_cast<uint8>(Nightfall::Classes::Role::Medic)); }
+void ANightfallCharacter::SelectHeavy() { ServerSelectClass(static_cast<uint8>(Nightfall::Classes::Role::Heavy)); }
+void ANightfallCharacter::SelectScout() { ServerSelectClass(static_cast<uint8>(Nightfall::Classes::Role::Scout)); }
+void ANightfallCharacter::UseClassAbility() { ServerUseClassAbility(); }
+
+void ANightfallCharacter::ServerSelectClass_Implementation(uint8 Role)
+{
+    if (!HasAuthority() || !IsCombatReady() || !Nightfall::Classes::IsValid(Role) || Role == ClassRole)
+    {
+        return;
+    }
+
+    ClassRole = Role;
+    Health = FMath::Min(Health, GetMaxHealth());
+    UpdateMovement();
+    if (bIsFiring)
+    {
+        GetWorldTimerManager().ClearTimer(FireTimer);
+        const auto Tuning = Nightfall::Classes::GetTuning(static_cast<Nightfall::Classes::Role>(ClassRole));
+        GetWorldTimerManager().SetTimer(FireTimer, this, &ANightfallCharacter::Discharge,
+            Tuning.FireIntervalSeconds, true);
+    }
+    ClientStatus(GetClassName() + TEXT(" CLASS SELECTED"));
+    ForceNetUpdate();
+}
+
+void ANightfallCharacter::ServerUseClassAbility_Implementation()
+{
+    if (!HasAuthority() || !IsCombatReady() || !bClassAbilityReady)
+    {
+        return;
+    }
+
+    bool bActivated = false;
+    switch (static_cast<Nightfall::Classes::Role>(ClassRole))
+    {
+        case Nightfall::Classes::Role::Assault:
+        {
+            constexpr int32 BurstCells = 5;
+            if (bReloading || Cells < BurstCells)
+            {
+                ClientStatus(TEXT("PULSE FAN NEEDS FIVE CHARGED CELLS"));
+                return;
+            }
+            Cells -= BurstCells;
+            const FVector AimDirection = GetControlRotation().Vector();
+            for (int32 Shot = -2; Shot <= 2; ++Shot)
+            {
+                FirePulseInDirection(AimDirection.RotateAngleAxis(Shot * 9.f, FVector::UpVector));
+            }
+            bActivated = true;
+            break;
+        }
+        case Nightfall::Classes::Role::Medic:
+        {
+            constexpr double HealRadiusSquared = 600. * 600.;
+            int32 AlliesHealed = 0;
+            for (TActorIterator<ANightfallCharacter> It(GetWorld()); It; ++It)
+            {
+                ANightfallCharacter* Ally = *It;
+                if (!Ally->IsCombatReady()
+                    || FVector::DistSquared2D(GetActorLocation(), Ally->GetActorLocation()) > HealRadiusSquared)
+                {
+                    continue;
+                }
+                const float Restored = FMath::Min(65.f, Ally->GetMaxHealth() - Ally->Health);
+                if (Restored <= 0)
+                {
+                    continue;
+                }
+                Ally->Health += Restored;
+                Ally->ForceNetUpdate();
+                if (Ally != this)
+                {
+                    Ally->ClientStatus(TEXT("MEDICAL PULSE RECEIVED"));
+                }
+                ++AlliesHealed;
+            }
+            if (AlliesHealed == 0)
+            {
+                ClientStatus(TEXT("NO INJURED SQUADMATES IN RANGE"));
+                return;
+            }
+            bActivated = true;
+            break;
+        }
+        case Nightfall::Classes::Role::Heavy:
+        {
+            const float Restored = FMath::Min(50.f, GetMaxHealth() - Health);
+            if (Restored <= 0)
+            {
+                ClientStatus(TEXT("FIELD REPAIR UNNECESSARY"));
+                return;
+            }
+            Health += Restored;
+            bActivated = true;
+            break;
+        }
+        case Nightfall::Classes::Role::Scout:
+        {
+            FVector Direction = GetControlRotation().Vector().GetSafeNormal2D();
+            if (Direction.IsNearlyZero())
+            {
+                Direction = GetActorForwardVector();
+            }
+            LaunchCharacter(Direction * 1000.f + FVector(0, 0, 100.f), true, true);
+            bActivated = true;
+            break;
+        }
+    }
+
+    if (!bActivated)
+    {
+        return;
+    }
+    bClassAbilityReady = false;
+    const auto Tuning = Nightfall::Classes::GetTuning(static_cast<Nightfall::Classes::Role>(ClassRole));
+    GetWorldTimerManager().SetTimer(ClassAbilityTimer, this, &ANightfallCharacter::ResetClassAbility,
+        Tuning.AbilityCooldownSeconds, false);
+    ClientStatus(GetClassAbilityName() + TEXT(" ACTIVATED"));
+    ForceNetUpdate();
+}
+
+void ANightfallCharacter::ResetClassAbility()
+{
+    bClassAbilityReady = true;
+    ForceNetUpdate();
+}
 
 void ANightfallCharacter::ServerAim_Implementation(bool bPressed)
 {
@@ -282,11 +452,13 @@ void ANightfallCharacter::ServerSprint_Implementation(bool bPressed)
     UpdateMovement();
 }
 void ANightfallCharacter::OnRep_Stance() { UpdateMovement(); }
+void ANightfallCharacter::OnRep_ClassRole() { UpdateMovement(); }
 
 void ANightfallCharacter::UpdateMovement()
 {
     UCharacterMovementComponent* Move = GetCharacterMovement();
-    Move->MaxWalkSpeed = bAim ? 255.f : bSprint ? 610.f : 420.f;
+    const auto Tuning = Nightfall::Classes::GetTuning(static_cast<Nightfall::Classes::Role>(ClassRole));
+    Move->MaxWalkSpeed = (bAim ? 255.f : bSprint ? 610.f : 420.f) * Tuning.MovementScale;
     Move->bOrientRotationToMovement = !bAim;
     Move->bUseControllerDesiredRotation = bAim;
 }
@@ -319,10 +491,16 @@ void ANightfallCharacter::UpdateAnimation()
 void ANightfallCharacter::ServerFire_Implementation(bool bPressed)
 {
     GetWorldTimerManager().ClearTimer(FireTimer);
-    if (bPressed && IsCombatReady() && !bReloading && Cells > 0)
+    bIsFiring = bPressed && IsCombatReady() && !bReloading && Cells > 0;
+    if (bIsFiring)
     {
         Discharge();
-        if (Cells > 0) GetWorldTimerManager().SetTimer(FireTimer, this, &ANightfallCharacter::Discharge, PulseInterval, true);
+        if (Cells > 0)
+        {
+            const auto Tuning = Nightfall::Classes::GetTuning(static_cast<Nightfall::Classes::Role>(ClassRole));
+            GetWorldTimerManager().SetTimer(FireTimer, this, &ANightfallCharacter::Discharge,
+                Tuning.FireIntervalSeconds, true);
+        }
     }
 }
 
@@ -331,6 +509,7 @@ void ANightfallCharacter::Discharge()
     const double Now = GetWorld()->GetTimeSeconds();
     if (!IsCombatReady() || bReloading || Cells <= 0)
     {
+        bIsFiring = false;
         GetWorldTimerManager().ClearTimer(FireTimer);
         return;
     }
@@ -338,10 +517,14 @@ void ANightfallCharacter::Discharge()
     {
         return;
     }
-    NextPulse = Now + PulseInterval - .003;
+    const auto Tuning = Nightfall::Classes::GetTuning(static_cast<Nightfall::Classes::Role>(ClassRole));
+    NextPulse = Now + Tuning.FireIntervalSeconds - .003;
     --Cells;
+    FirePulseInDirection(GetControlRotation().Vector());
+}
 
-    const FVector Direction = GetControlRotation().Vector();
+void ANightfallCharacter::FirePulseInDirection(const FVector& Direction)
+{
     const FVector Eye = GetPawnViewLocation();
     const FVector Camera = FollowCamera->GetComponentLocation();
     const FVector Far = Camera + Direction * PulseRange;
@@ -359,7 +542,8 @@ void ANightfallCharacter::Discharge()
         {
             const ANightfallGameState* State = GetWorld()->GetGameState<ANightfallGameState>();
             const bool bCalibrated = State && State->GetProgress().Rules().Reports() >= 2;
-            UGameplayStatics::ApplyPointDamage(Hostile, bCalibrated ? 34.f : 28.f, Direction, Hit,
+            const auto Tuning = Nightfall::Classes::GetTuning(static_cast<Nightfall::Classes::Role>(ClassRole));
+            UGameplayStatics::ApplyPointDamage(Hostile, (bCalibrated ? 34.f : 28.f) * Tuning.DamageScale, Direction, Hit,
                 GetController(), this, UDamageType::StaticClass());
         }
     }
@@ -413,6 +597,7 @@ void ANightfallCharacter::ServerReload_Implementation()
         return;
     }
     GetWorldTimerManager().ClearTimer(FireTimer);
+    bIsFiring = false;
     bReloading = true;
     GetWorldTimerManager().SetTimer(ReloadTimer, this, &ANightfallCharacter::FinishReload, ReloadSeconds, false);
 }
@@ -453,7 +638,7 @@ void ANightfallCharacter::Resupply()
 {
     if (HasAuthority())
     {
-        Health = FMath::Min(100.f, Health + 40);
+        Health = FMath::Min(GetMaxHealth(), Health + 40);
         Reserve = FMath::Min(MaxReserve, Reserve + 48);
         ForceNetUpdate();
     }
@@ -471,6 +656,7 @@ float ANightfallCharacter::TakeDamage(float Amount, const FDamageEvent& Event, A
     {
         GetWorldTimerManager().ClearTimer(FireTimer);
         GetWorldTimerManager().ClearTimer(ReloadTimer);
+        bIsFiring = false;
         bAim = bSprint = bReloading = false;
         OnRep_Health();
         if (ANightfallGameMode* GameMode = GetWorld()->GetAuthGameMode<ANightfallGameMode>())
@@ -499,9 +685,10 @@ void ANightfallCharacter::Reinforce(const FVector& Location)
         return;
     }
     TeleportTo(Location, FRotator::ZeroRotator, false, true);
-    Health = 100.f;
+    Health = GetMaxHealth();
     Cells = Magazine;
     Reserve = 96;
+    bIsFiring = false;
     ProtectedUntil = GetWorld()->GetTimeSeconds() + 3;
     OnRep_Health();
     UpdateMovement();

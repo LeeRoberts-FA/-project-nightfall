@@ -234,7 +234,7 @@ bool FBlackwaterData::Load(FBlackwaterData& Result)
         || !ChunkManifest->TryGetStringField(TEXT("mapId"), ManifestMapId) || ManifestMapId != Data.Id
         || !ChunkManifest->TryGetStringField(TEXT("units"), ChunkUnits) || ChunkUnits != TEXT("cm")
         || !ChunkManifest->TryGetStringField(TEXT("streamingStatus"), StreamingStatus)
-        || StreamingStatus != TEXT("manifest-only")
+        || StreamingStatus != TEXT("runtime-activated")
         || !ChunkManifest->TryGetObjectField(TEXT("activation"), Activation)
         || !(*Activation)->TryGetNumberField(TEXT("preloadDistance"), PreloadDistance)
         || !FMath::IsFinite(PreloadDistance) || PreloadDistance <= 0
@@ -756,6 +756,29 @@ TArray<const FBlackwaterChunk*> FBlackwaterData::ChunksToActivate(double X,
         && CanActivate(Chunks[CurrentIndex + 1]))
     {
         Candidates.Add(&Chunks[CurrentIndex + 1]);
+    }
+    return Candidates;
+}
+
+TArray<const FBlackwaterChunk*> FBlackwaterData::ChunksToActivate(
+    const TArray<double>& InterestXPositions, const TSet<FString>& InstalledDLCIds) const
+{
+    TSet<FString> DesiredIds;
+    for (double X : InterestXPositions)
+    {
+        for (const FBlackwaterChunk* Candidate : ChunksToActivate(X, InstalledDLCIds))
+        {
+            DesiredIds.Add(Candidate->Id);
+        }
+    }
+
+    TArray<const FBlackwaterChunk*> Candidates;
+    for (const FBlackwaterChunk& Chunk : Chunks)
+    {
+        if (DesiredIds.Contains(Chunk.Id))
+        {
+            Candidates.Add(&Chunk);
+        }
     }
     return Candidates;
 }

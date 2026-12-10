@@ -118,25 +118,30 @@ void ANightfallHUD::DrawStatus(const ANightfallCharacter& Player, const ANightfa
     const FBlackwaterData* District = State.GetBlackwater();
     const FBlackwaterSite* Waypoint = State.GetWaypoint(Player.GetActorLocation());
 
-    Panel(FVector2D(Gap, Gap), FVector2D(365, 113) * Scale, Back);
-    Panel(FVector2D(Gap, Gap), FVector2D(3, 113) * Scale, Amber);
+    Panel(FVector2D(Gap, Gap), FVector2D(365, 139) * Scale, Back);
+    Panel(FVector2D(Gap, Gap), FVector2D(3, 139) * Scale, Amber);
     Text(TEXT("BLACKWATER SIGNAL"), FVector2D(Gap + 15 * Scale, Gap + 11 * Scale), 1.18f, Ink);
     const FString Area = District ? District->DistrictAt(Player.GetActorLocation().X) : TEXT("District data unavailable");
     Text(Area, FVector2D(Gap + 15 * Scale, Gap + 35 * Scale), 1.f, Secondary);
+    Text(FString::Printf(TEXT("%s  ·  Q / B: %s  ·  %s"), *Player.GetClassName(),
+        *Player.GetClassAbilityName(), Player.IsClassAbilityReady() ? TEXT("READY") : TEXT("CHARGING")),
+        FVector2D(Gap + 15 * Scale, Gap + 56 * Scale), .82f,
+        Player.IsClassAbilityReady() ? Mint : Secondary);
     const FString Objective = Rules.Complete ? TEXT("Expedition complete")
         : Rules.CanExtract() ? TEXT("Reach the evacuation pad")
         : Waypoint ? FString::Printf(TEXT("Survey %s"), *Waypoint->Name) : TEXT("Find the signal");
-    Text(Objective, FVector2D(Gap + 15 * Scale, Gap + 58 * Scale), 1.f, Amber);
+    Text(Objective, FVector2D(Gap + 15 * Scale, Gap + 80 * Scale), 1.f, Amber);
     Text(FString::Printf(TEXT("REPORTS %d / %d      XP %d"), Rules.Reports(), Nightfall::Recon::SiteCount, Rules.Experience()),
-        FVector2D(Gap + 15 * Scale, Gap + 84 * Scale), .86f, Secondary);
+        FVector2D(Gap + 15 * Scale, Gap + 106 * Scale), .86f, Secondary);
 
     Panel(FVector2D(Gap, Bottom), FVector2D(268, 85) * Scale, Back);
-    Text(TEXT("OPERATIVE"), FVector2D(Gap + 13 * Scale, Bottom + 12 * Scale), 1.02f, Ink);
-    Text(FString::Printf(TEXT("%d HP"), FMath::CeilToInt(Player.GetHealth())),
+    Text(Player.GetClassName() + TEXT(" OPERATIVE"), FVector2D(Gap + 13 * Scale, Bottom + 12 * Scale), 1.02f, Ink);
+    Text(FString::Printf(TEXT("%d / %d HP"), FMath::CeilToInt(Player.GetHealth()),
+        FMath::CeilToInt(Player.GetMaxHealth())),
         FVector2D(Gap + 190 * Scale, Bottom + 12 * Scale), 1.02f, Ink);
     Panel(FVector2D(Gap + 13 * Scale, Bottom + 41 * Scale), FVector2D(242, 6) * Scale, Rule);
     Panel(FVector2D(Gap + 13 * Scale, Bottom + 41 * Scale),
-        FVector2D(242 * FMath::Clamp(Player.GetHealth() / 100.f, 0.f, 1.f), 6) * Scale,
+        FVector2D(242 * FMath::Clamp(Player.GetHealth() / Player.GetMaxHealth(), 0.f, 1.f), 6) * Scale,
         Player.GetHealth() > 30 ? Mint : Alert);
     Text(FString::Printf(TEXT("%d IN SQUAD"), State.PlayerArray.Num()),
         FVector2D(Gap + 13 * Scale, Bottom + 58 * Scale), .88f, Secondary);

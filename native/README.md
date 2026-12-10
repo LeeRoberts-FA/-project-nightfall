@@ -4,7 +4,7 @@ Blackwater Signal is the native Unreal Engine 5.8 development project. Its first
 
 The project uses Unreal character movement, Enhanced Input, a shoulder camera, and a listen server. The host owns survey progress, loot, damage, patrols, and respawns. The host checkpoint survives a game restart. Party progress is shared with clients during a session. The checkpoint format stores mission progress, with player position and inventory reset at the safe spawn after a restart.
 
-`Content/Data/BlackwaterChunks.json` is the expandable map/DLC and province/world manifest. Its map entries identify playable map packages; DLC entries provide stable content IDs, separate map and chunk package roots, and the maps they can extend. Each province record associates one map with explicit XY boundaries, biome regions and tags, spawn clusters, and initial/DLC-gated availability. Adding a province means registering a map and its matching province record; the loader rejects missing or duplicate map ownership, invalid bounds, unknown DLC requirements, and spawn points or biomes outside the world. Each chunk references its map and, when optional, a DLC ID instead of a boolean flag. `FBlackwaterData::Load` validates catalog references, package roots, exclusive X-axis ownership, and that every site, cache, extraction, and patrol belongs to exactly one chunk at its authored location. The native API resolves provinces and biomes and evaluates province or spawn-cluster availability against installed DLCs. `ChunksToActivate` selects the player's chunk plus a nearby chunk only when its referenced map and DLC are available. The included Blackwater: Aftershock entry is an optional expansion registration; it does not imply that expansion levels have been authored or installed. Shared boundary, road, and lighting ownership stays in the persistent district. This remains a validated activation-candidate manifest: the generated environment is still built as one world actor; chunk sublevels and engine-level loading are not yet authored or wired up.
+`Content/Data/BlackwaterChunks.json` is the expandable map/DLC and province/world manifest. Its map entries identify playable map packages; DLC entries provide stable content IDs, separate map and chunk package roots, and the maps they can extend. Each province record associates one map with explicit XY boundaries, biome regions and tags, spawn clusters, and initial/DLC-gated availability. Adding a province means registering a map and its matching province record; the loader rejects missing or duplicate map ownership, invalid bounds, unknown DLC requirements, and spawn points or biomes outside the world. Each chunk references its map and, when optional, a DLC ID instead of a boolean flag. `FBlackwaterData::Load` validates catalog references, package roots, exclusive X-axis ownership, and that every site, cache, extraction, and patrol belongs to exactly one chunk at its authored location. `ABlackwaterWorld` unions `ChunksToActivate` candidates for every replicated player character and hostile, so split co-op players and moving patrol AI both retain their surrounding chunks. It builds at most one newly needed chunk per world tick and immediately unloads chunks outside the current interest set, spreading multi-chunk transitions across ticks while preserving active chunks. Chunk-owned mesh batches, lights, and signs are destroyed when no player or hostile needs that chunk; shared boundary/road geometry and global lighting remain persistent. A neighboring available chunk is built within the configured preload distance, and ownership-aware transitions only build or unload chunks when the active set changes. This is procedural component streaming: source meshes/materials stay cached on the world actor, and the manifest's `levelPackage` entries are not yet loaded as authored Unreal sublevels. The included Blackwater: Aftershock entry remains an optional expansion registration and is not installed by default.
 
 ## Open and build
 
@@ -33,11 +33,17 @@ To recreate the art pack, run `python native/Tools/BuildNightfall.py art` with B
 | Jump | Space | Cross or A |
 | Sprint | Left Shift | Left stick click |
 | Focus and pulse | Right and left mouse buttons | Left and right triggers |
+| Select Assault, Medic, Heavy, Scout | F1, F2, F3, F4 | D-pad up, right, down, left |
+| Class ability | Q | Circle or B |
 | Recharge | R | Square or X away from an interaction target |
 | Survey, recover, extract | E | Square or X near a target |
 | Swap shoulders | V | R1 or right bumper |
 
 The server selects the Square action using the operative's position and expedition state. An obstructed interaction still takes precedence over recharging.
+
+## Operative roles
+
+Role selection is server-authoritative and replicates to the squad. Assault has 120 maximum health and a five-shot pulse fan that consumes five cells. Medic has 115 health and heals injured friendly operatives within 6 m by up to 65 health. Heavy has 165 health, moves and fires more slowly, and restores up to 50 of its own health. Scout has 100 health, moves faster, and dashes in its aim direction. Each successful class ability has a 16-second cooldown; the HUD reports readiness.
 
 The native game reads local controller tuning from the `[/Script/NightfallNative.NightfallCharacter]` section in `Game.ini`:
 
@@ -74,9 +80,11 @@ The staging tool checks the vendor descriptors and extracts only DLSS and its St
 ```bash
 g++ -std=c++20 -Wall -Wextra -Werror -I native/Source/NightfallNative/Public native/Tests/ReconRulesTest.cpp -o /tmp/nightfall-recon
 /tmp/nightfall-recon
+g++ -std=c++20 -Wall -Wextra -Werror -I native/Source/NightfallNative/Public native/Tests/ChunkActivationRulesTest.cpp -o /tmp/nightfall-chunks
+/tmp/nightfall-chunks
 python3 -m unittest discover -s native/Tests -v
 ```
 
-The portable tests cover all survey orders, party reward deduplication, extraction locking, checkpoint consistency, difficulty, map bounds, and the project manifest. When generated art is present, they also verify the FBX, PNG, WAV, and SHA-256 inputs. The Unreal automation tests load the cooked project assets and confirm the operative, infected, and motion assets use the same skeleton.
+The portable tests cover all survey orders, party reward deduplication, extraction locking, checkpoint consistency, difficulty, chunk activation transitions, map bounds, and the project manifest. When generated art is present, they also verify the FBX, PNG, WAV, and SHA-256 inputs. The Unreal automation tests load the cooked project assets and confirm the operative, infected, and motion assets use the same skeleton.
 
 Blender renders from `Tools/PreviewAssets.py` are art previews of the exported kit. Use the native build to verify animation and weapon alignment, lighting on the target GPU, and multiplayer movement, recovery, and extraction across two actual clients. See the repository [art and motion credits](../ASSET_CREDITS.md).

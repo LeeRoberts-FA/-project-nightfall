@@ -99,10 +99,12 @@ void ANightfallGameState::BeginExpedition(Nightfall::Recon::Difficulty Setting, 
 
     const UNightfallCheckpoint* Checkpoint =
         Cast<UNightfallCheckpoint>(UGameplayStatics::LoadGameFromSlot(CheckpointSlot, 0));
+    Nightfall::Recon::Progress Restored;
     if (Checkpoint && Checkpoint->Version == Nightfall::Recon::SaveVersion
-        && Checkpoint->Progress.Rules().IsValid())
+        && Nightfall::Recon::RestoreFromCheckpoint(Checkpoint->Progress.Rules(), Restored))
     {
-        Progress = Checkpoint->Progress;
+        // A completed checkpoint restores to default progress: start a new expedition.
+        Progress.Apply(Restored);
     }
 }
 

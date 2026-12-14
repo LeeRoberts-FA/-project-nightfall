@@ -56,6 +56,38 @@ int main()
     assert(!InReach(std::numeric_limits<double>::quiet_NaN(), 260.0));
     assert(!InReach(1., std::numeric_limits<double>::infinity()));
 
+    // NF-GAME-001: a completed checkpoint must start a new expedition on load.
+    {
+        Progress Restored;
+        const Progress Completed{AllSites, AllCaches, true};
+        assert(Completed.IsValid());
+        assert(RestoreFromCheckpoint(Completed, Restored));
+        assert(Restored.Surveyed == 0 && Restored.Supplies == 0 && !Restored.Complete);
+        assert(Restored.IsValid() && !Restored.CanExtract());
+        const Progress CompletedNoSupplies{AllSites, 0, true};
+        assert(RestoreFromCheckpoint(CompletedNoSupplies, Restored));
+        assert(Restored.Surveyed == 0 && Restored.Supplies == 0 && !Restored.Complete);
+
+        // An incomplete valid checkpoint is kept exactly.
+        for (const Progress Incomplete : {Progress{}, Progress{0b011, 0b01, false}, Progress{AllSites, AllCaches, false}})
+        {
+            assert(Incomplete.IsValid() && !Incomplete.Complete);
+            Restored = Progress{0xff, 0xff, true};
+            assert(RestoreFromCheckpoint(Incomplete, Restored));
+            assert(Restored.Surveyed == Incomplete.Surveyed && Restored.Supplies == Incomplete.Supplies
+                && Restored.Complete == Incomplete.Complete);
+        }
+
+        // An invalid checkpoint is rejected and leaves the output untouched.
+        for (const Progress Invalid : {Progress{0xff, 0, false}, Progress{0, 0xff, false}, Progress{0b011, 0, true}})
+        {
+            assert(!Invalid.IsValid());
+            Restored = Progress{0b001, 0b10, false};
+            assert(!RestoreFromCheckpoint(Invalid, Restored));
+            assert(Restored.Surveyed == 0b001 && Restored.Supplies == 0b10 && !Restored.Complete);
+        }
+    }
+
     const auto Recruit = GetTuning(Difficulty::Recruit);
     const auto Veteran = GetTuning(Difficulty::Veteran);
     const auto Nightmare = GetTuning(Difficulty::Nightmare);

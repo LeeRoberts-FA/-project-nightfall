@@ -98,6 +98,21 @@ struct Progress
     }
 };
 
+// NF-GAME-001: decide what a saved checkpoint restores to when an expedition begins.
+// Returns false for an invalid checkpoint and leaves Out untouched (the caller keeps its
+// current progress). A valid checkpoint whose expedition is already complete restores to a
+// fresh default Progress, so the next launch starts a new expedition instead of a world with
+// no hostiles and no interactions. Any other valid checkpoint is restored unchanged.
+constexpr bool RestoreFromCheckpoint(const Progress& Saved, Progress& Out)
+{
+    if (!Saved.IsValid())
+    {
+        return false;
+    }
+    Out = Saved.Complete ? Progress{} : Saved;
+    return true;
+}
+
 inline bool InReach(double DistanceSquared, double Range)
 {
     return std::isfinite(DistanceSquared) && std::isfinite(Range) && Range > 0

@@ -159,12 +159,12 @@ const beforeStick=await page.evaluate(()=>window.__nightfallVisualReport().playe
 const stick=await page.locator('#moveStick').boundingBox(),sx=stick.x+stick.width*.5,sy=stick.y+stick.height*.5;
 const hit=await page.evaluate(([x,y])=>document.elementFromPoint(x,y)?.closest('#moveStick')?.id||'no-stick-hit',[sx,sy]);
 if(hit!=='moveStick')throw Error('Touch control obstructed by overlay: '+hit);
-await touch('touchStart',101,sx,sy);
-for(let k=1;k<=8;k++){await touch('touchMove',101,sx+stick.width*.06*k,sy);await page.waitForTimeout(80)}
+await touch('touchStart',1,sx,sy);
+for(let k=1;k<=8;k++){await touch('touchMove',1,sx+stick.width*.06*k,sy);await page.waitForTimeout(80)}
 let controls=await page.evaluate(()=>window.__nightfallControlsReport());
 if(!controls.move.active||controls.move.x<.35)throw Error('Native iPhone touch did not activate movement input: '+JSON.stringify(controls));
 await page.waitForTimeout(700);
-await touch('touchEnd',101,sx,sy);
+await touch('touchEnd',1,sx,sy);
 await page.waitForTimeout(160);
 const afterStick=await page.evaluate(()=>window.__nightfallVisualReport().playerWorld);
 if(Math.hypot(afterStick[0]-beforeStick[0],afterStick[2]-beforeStick[2])<6)throw Error('Real native-touch drag did not move authoritative player: '+JSON.stringify({beforeStick,afterStick}));
@@ -179,18 +179,18 @@ await page.waitForTimeout(420);
 const ammoLater=await page.evaluate(()=>window.__nightfallNetworkReport().players.find(p=>p.id===window.__nightfallNetworkReport().playerId)?.ammo);
 if(ammoLater!==ammoIdle)throw Error('Aim assist still fires automatically without player action: '+ammoIdle+' vs '+ammoLater);
 const aimStick=await page.locator('#aimStick').boundingBox(),ax=aimStick.x+aimStick.width*.5,ay=aimStick.y+aimStick.height*.5;
-await touch('touchStart',102,ax,ay);await touch('touchMove',102,ax+aimStick.width*.35,ay);
+await touch('touchStart',2,ax,ay);await touch('touchMove',2,ax+aimStick.width*.35,ay);
 await page.waitForTimeout(200);
 const aiming=await page.evaluate(()=>window.__nightfallControlsReport());
 if(!aiming.aim.active||aiming.aim.x<.35)throw Error('Native right-joystick aim touch did not register: '+JSON.stringify(aiming));
 const ammoWhileAiming=await page.evaluate(()=>window.__nightfallNetworkReport().players.find(p=>p.id===window.__nightfallNetworkReport().playerId)?.ammo);
 if(ammoWhileAiming!==ammoLater)throw Error('Dragging the right stick fired a round without pressing FIRE');
-await touch('touchEnd',102,ax,ay);
+await touch('touchEnd',2,ax,ay);
 const button=await page.locator('#fireMobile').boundingBox();
-await touch('touchStart',103,button.x+button.width*.5,button.y+button.height*.5);
+await touch('touchStart',3,button.x+button.width*.5,button.y+button.height*.5);
 await page.waitForTimeout(220);
 if(!(await page.evaluate(()=>window.__nightfallControlsReport().holdFire)))throw Error('Dedicated FIRE button did not register native touch');
-await touch('touchEnd',103,button.x,button.y);
+await touch('touchEnd',3,button.x,button.y);
 await page.waitForTimeout(100);
 if(await page.evaluate(()=>window.__nightfallControlsReport().holdFire))throw Error('FIRE remained stuck after release');
 console.log('NIGHTFALL_TOUCH_COMBAT: native drag movement, right-stick aim and hold-to-fire verified; idle auto-fire disabled');
